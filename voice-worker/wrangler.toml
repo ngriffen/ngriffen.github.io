@@ -1,0 +1,13 @@
+name = "nickie-voice-guide"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[ai]
+binding = "AI"
+
+[vars]
+# Any Workers AI text model works; swap if this one is retired.
+MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+# Sites allowed to call the relay (comma-separated, exact origins).
+ALLOWED_ORIGINS = "https://ngriffen.github.io,https://ngriffen.netlify.app"
