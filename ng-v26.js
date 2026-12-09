@@ -121,8 +121,30 @@ const VOICE_AGENT_ID='agent_9901m9drtmbzft3vsmptfvp4c5bh';
 let voiceSdk=null;
 function loadVoiceSdk(){if(window.ElevenLabsClient)return Promise.resolve(window.ElevenLabsClient);if(!voiceSdk)voiceSdk=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.40.0/dist/lib.iife.js';s.async=true;s.onload=()=>window.ElevenLabsClient?resolve(window.ElevenLabsClient):reject(Error('SDK missing'));s.onerror=()=>{voiceSdk=null;reject(Error('SDK failed to load'));};document.head.appendChild(s);});return voiceSdk;}
 class VoiceGuide extends React.Component{
- constructor(p){super(p);this.state={status:'idle',mode:'listening'};this.conversation=null;this.toggle=this.toggle.bind(this);}
- componentWillUnmount(){if(this.conversation)this.conversation.endSession();}
+ constructor(p){super(p);this.state={status:'idle',mode:'listening'};this.conversation=null;this.frame=0;this.hover=false;this.t0=performance.now();
+  for(const n of ['toggle','tick','enter','leave','move'])this[n]=this[n].bind(this);}
+ componentDidMount(){this.reduce=matchMedia('(prefers-reduced-motion: reduce)');this.fine=matchMedia('(hover: hover) and (pointer: fine)');this.draw(0);}
+ componentWillUnmount(){cancelAnimationFrame(this.frame);if(this.conversation)this.conversation.endSession();}
+ componentDidUpdate(_,prev){if(prev.status!==this.state.status){if(this.animating())this.start();else this.draw(0);}}
+ animating(){const s=this.state.status;return s==='connecting'||s==='connected'||(this.hover&&!this.reduce.matches);}
+ start(){if(!this.frame)this.frame=requestAnimationFrame(this.tick);}
+ tick(now){this.frame=0;let level=0;const s=this.state.status;
+  if(s==='connected'&&this.conversation){const speaking=this.state.mode==='speaking';const data=speaking?this.conversation.getOutputByteFrequencyData():this.conversation.getInputByteFrequencyData();this.bars=this.bands(data);level=speaking?this.conversation.getOutputVolume():this.conversation.getInputVolume();}
+  else if(s==='connecting'){const t=(now-this.t0)/1000;this.bars=[0,1,2,3,4].map(i=>.25+.6*Math.max(0,Math.sin(t*6-i*.9)));}
+  else{const t=(now-this.t0)/1000;this.bars=[0,1,2,3,4].map(i=>.3+.35*(.5+.5*Math.sin(t*3.2+i*1.1)));}
+  this.draw(Math.min(1,level*1.6));if(this.animating())this.start();}
+ bands(data){if(!data||!data.length)return [.15,.15,.15,.15,.15];const n=data.length,edges=[1,3,7,14,26,48].map(e=>Math.min(n,Math.round(e*n/128)));const out=[];for(let i=0;i<5;i++){let sum=0,c=0;for(let j=edges[i];j<Math.max(edges[i]+1,edges[i+1]);j++){sum+=data[j]||0;c++;}out.push(Math.max(.12,Math.min(1,sum/c/200)));}return [out[3],out[1],out[0],out[2],out[4]];}
+ draw(level){const c=this.canvas;if(!c)return;const dpr=Math.min(2,devicePixelRatio||1),S=40;if(c.width!==S*dpr){c.width=c.height=S*dpr;}const g=c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,S,S);
+  const s=this.state.status,live=s==='connected',speaking=live&&this.state.mode==='speaking';const prevLevel=this.level||0;this.level=prevLevel+(level-prevLevel)*.25;
+  if(this.btn)this.btn.style.setProperty('--vg-level',this.level.toFixed(3));
+  const bars=this.bars||[.3,.45,.6,.45,.3];
+  g.beginPath();g.arc(S/2,S/2,S/2-1.5-(1-this.level)*1.5,0,Math.PI*2);g.fillStyle=live?(speaking?'#a5a0ff':'#f4f4f5'):'rgba(165,160,255,.14)';g.globalAlpha=live?.18+.5*this.level:1;g.fill();g.globalAlpha=1;
+  g.strokeStyle=live?(speaking?'#a5a0ff':'#f4f4f5'):'#a5a0ff';g.lineWidth=1;g.stroke();
+  g.fillStyle=live?(speaking?'#d9d6ff':'#ffffff'):'#c7c3ff';const w=3,gap=2.6,x0=S/2-(5*w+4*gap)/2;
+  bars.forEach((v,i)=>{const hgt=4+v*18,x=x0+i*(w+gap),y=S/2-hgt/2;g.beginPath();if(g.roundRect)g.roundRect(x,y,w,hgt,1.5);else g.rect(x,y,w,hgt);g.fill();});}
+ enter(){this.hover=true;if(this.animating())this.start();}
+ leave(){this.hover=false;if(this.btn)this.btn.style.transform='';if(!this.animating()){this.bars=null;this.draw(0);}}
+ move(e){if(this.reduce.matches||!this.fine.matches||!this.btn)return;const r=this.btn.getBoundingClientRect(),dx=(e.clientX-r.left-r.width/2)/r.width,dy=(e.clientY-r.top-r.height/2)/r.height;this.btn.style.transform=`translate(${(dx*6).toFixed(1)}px,${(dy*5).toFixed(1)}px)`;}
  async toggle(){
   const s=this.state.status;
   if(s==='connected'||s==='connecting'){if(this.conversation){await this.conversation.endSession();this.conversation=null;}this.setState({status:'idle'});return;}
@@ -137,23 +159,31 @@ class VoiceGuide extends React.Component{
     onModeChange:({mode})=>this.setState({mode})});
   }catch(e){this.conversation=null;this.setState({status:e&&e.name==='NotAllowedError'?'denied':'error'});}
  }
- render(){const {status,mode}=this.state,live=status==='connected';
-  const label=status==='connecting'?'Connecting…':live?'End conversation':'Talk to Nickie, my AI tour guide';
-  const note=live?(mode==='speaking'?'Nickie is speaking':'Listening'):status==='denied'?'Microphone access is needed to talk.':status==='error'?'Could not connect. Try again in a moment.':'A voice agent that walks you through my research. Uses your microphone.';
+ render(){const {status,mode}=this.state,live=status==='connected',speaking=live&&mode==='speaking';
+  const label=status==='connecting'?'Connecting…':live?(speaking?'Nickie is talking':'Your turn, I’m listening'):'Talk to Nickie, my AI tour guide';
+  const sub=live?'Click to end the tour':status==='connecting'?'Allow the microphone if asked':'Voice tour of my research';
+  const note=status==='denied'?'Microphone access is needed to talk.':status==='error'?'Could not connect. Try again in a moment.':live?'':'A voice agent that walks you through my research. Uses your microphone.';
   return h('div',{className:'voice-guide'},
    h('style',null,`
    .voice-guide{margin-top:28px;max-width:640px}
-   .voice-guide button{display:inline-flex;align-items:center;gap:12px;font:600 14px/1 var(--sans);color:#f4f4f5;background:transparent;border:1px solid var(--signal,#a5a0ff);padding:14px 18px;cursor:pointer;transition:background .25s,color .25s}
-   .voice-guide button:hover,.voice-guide button.is-live{background:var(--signal,#a5a0ff);color:#09090b}
+   .voice-guide button{--vg-level:0;position:relative;display:inline-flex;align-items:center;gap:14px;font:600 14px/1.2 var(--sans);color:#f4f4f5;background:rgba(9,9,11,.35);border:1px solid var(--signal,#a5a0ff);padding:10px 20px 10px 10px;min-width:min(100%,300px);cursor:pointer;text-align:left;overflow:hidden;transition:transform .35s cubic-bezier(.2,.8,.2,1),border-color .25s,background .25s;box-shadow:0 0 calc(4px + var(--vg-level)*28px) calc(var(--vg-level)*4px) rgba(165,160,255,calc(.12 + var(--vg-level)*.45))}
+   .voice-guide button::before{content:'';position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(165,160,255,.18) 50%,transparent 70%);transform:translateX(-120%);transition:transform .7s ease}
+   .voice-guide button:hover::before{transform:translateX(120%)}
+   .voice-guide button:hover{background:rgba(165,160,255,.08)}
+   .voice-guide button.is-live{background:rgba(165,160,255,.1)}
+   .voice-guide button:active{transform:scale(.98)!important}
    .voice-guide button:focus-visible{outline:2px solid var(--signal,#a5a0ff);outline-offset:3px}
-   .voice-guide button:disabled{opacity:.7;cursor:progress}
-   .voice-guide .dot{width:8px;height:8px;border-radius:50%;background:currentColor}
-   .voice-guide button.is-live .dot{animation:vg-pulse 1.2s ease-in-out infinite}
-   .voice-guide .voice-note{margin:10px 0 0;font:11px/1.5 var(--mono);color:#b9b9c3}
-   @keyframes vg-pulse{50%{opacity:.25}}
-   @media(prefers-reduced-motion:reduce){.voice-guide button{transition:none}.voice-guide button.is-live .dot{animation:none}}
+   .voice-guide canvas{width:40px;height:40px;flex:none}
+   .voice-guide .vg-text{display:flex;flex-direction:column;gap:4px}
+   .voice-guide .vg-sub{font:10px/1.3 var(--mono);color:#b9b9c3;letter-spacing:.02em}
+   .voice-guide .vg-label{transition:color .25s}
+   .voice-guide button.is-speaking .vg-label{color:#c7c3ff}
+   .voice-guide .voice-note{margin:10px 0 0;font:11px/1.5 var(--mono);color:#b9b9c3;min-height:1.5em}
+   @media(prefers-reduced-motion:reduce){.voice-guide button,.voice-guide button::before{transition:none}}
    `),
-   h('button',{type:'button',className:live?'is-live':'',onClick:this.toggle,disabled:status==='connecting','aria-pressed':live},h('span',{className:'dot','aria-hidden':true}),label),
+   h('button',{type:'button',ref:e=>this.btn=e,className:(live?'is-live ':'')+(speaking?'is-speaking':''),onClick:this.toggle,onPointerEnter:this.enter,onPointerLeave:this.leave,onPointerMove:this.move,'aria-pressed':live,'aria-label':live?'End conversation with Nickie':'Start a voice conversation with Nickie, my AI tour guide'},
+    h('canvas',{ref:e=>this.canvas=e,'aria-hidden':true}),
+    h('span',{className:'vg-text'},h('span',{className:'vg-label'},label),h('span',{className:'vg-sub'},sub))),
    h('p',{className:'voice-note',role:'status','aria-live':'polite'},note));}
 }
 function Story(){return h('section',{id:'story',className:'section paper story'},h('div',{className:'wrap'},h('div',{className:'story-layout'},h('div',null,h('h2',null,'My Journey'),h('div',{className:'journey mono','aria-label':'Bay Area to Göttingen to Paris to Cologne'},h('span',null,'BAY AREA'),h('i',null,'↗'),h('span',null,'GÖTTINGEN'),h('i',null,'↗'),h('span',null,'PARIS'),h('i',null,'↗'),h('span',null,'COLOGNE')),h(ProfileFlip),h('blockquote',{className:'journey-quote'},"“You have to know how to look even if you don’t know what you’re looking for.”")),h('div',{className:'story-copy'},h('p',{className:'story-focus'},"Hi, I’m Nick. My current research focuses on studying LLMs from two complementary perspectives: how machines interpret language, and how humans perceive their outputs."),h('p',null,"Believe it or not, my academic journey began with literature. An interest in stories and varied interpretations led me to embark on a chaotic journey into philosophy (where I understood very little), then to theoretical linguistics, and eventually to the seductive world of experimentation."),h('p',null,"This led me to accept a ",h('a',{href:"https://u-paris.fr/language/en/call-for-applications-smarts-up-a-mobility-scholarship-program-for-international-students/",target:"_blank",rel:"noopener noreferrer",className:"scholarship-link"},"SMARTS-UP Scholarship")," to conduct psycholinguistic experiments in Paris, which helped me (and perhaps others) to make sense of how, we as humans, use language to operate in the world we live in."),h(VoiceGuide)))));}
