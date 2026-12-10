@@ -81,3 +81,19 @@ body{background:#09090b}
 @keyframes robot-blink{0%{fill:#e0283a}60%{fill:#7a1420}}
 @keyframes robot-flash{0%{fill:#ffffff}35%{fill:#a5a0ff}}
 @media (prefers-reduced-motion:reduce){.robot-beam,.robot-rec,.robot-light,.robot-rec-tag i,.robot-glint{animation:none!important}}
+
+/* Robot break at the right edge: cigarette, smoke puffs, thought bubble */
+.robot.is-break .robot-light{animation:robot-blink 1.4s steps(1,end) infinite;fill:#e0283a}
+.robot.is-break .robot-sprite{filter:drop-shadow(0 4px 0 rgba(9,9,11,.45))}
+.robot-ember{animation:robot-ember 1.2s steps(1,end) infinite}
+.robot-puff{opacity:0;transform-box:fill-box;animation:robot-puff 2.4s steps(6,end) infinite}
+.robot-puff-1{animation-delay:.8s}.robot-puff-2{animation-delay:1.6s}
+.robot-think{position:absolute;left:-58px;top:-70px;width:68px;height:68px;opacity:0;animation:robot-think-in .6s steps(3,end) 1s forwards;filter:drop-shadow(3px 3px 0 #2b2483)}
+@keyframes robot-ember{0%{fill:#ff6a1a}50%{fill:#ffb347}}
+@keyframes robot-puff{0%{opacity:.85;transform:translate(0,0)}60%{opacity:.5}100%{opacity:0;transform:translate(-3px,-6px)}}
+@keyframes robot-think-in{to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.robot-ember,.robot-puff{animation:none}.robot-think{animation:none;opacity:1}}
+/* Keep the footer links on their own row under the title (as before LinkedIn was removed) */
+.footerin>.has-mist{flex-basis:100%}
+.footerin{row-gap:14px}
+@media (max-width:759px){.robot-wrap{padding-top:70px}}

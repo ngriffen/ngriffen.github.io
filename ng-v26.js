@@ -82,6 +82,26 @@ float wave(vec2 p,vec2 d,float k,float a){return a*sin(dot(p,d)*k-time*sqrt(9.81
 float height(vec2 p){return wave(p,vec2(.16,.987),.63,.37)+wave(p,vec2(-.49,.872),1.04,.18)+wave(p,vec2(.67,.742),1.65,.085)+wave(p,vec2(-.82,.572),2.6,.035);}
 vec2 slope(vec2 p,vec2 d,float k,float a){return d*(a*k*cos(dot(p,d)*k-time*sqrt(9.81*k)*.32+phase(k)));}
 vec3 sky(vec3 r){float y=max(r.y,0.);return mix(vec3(.29,.32,.41),vec3(.043,.052,.09),pow(y,.43));}
+float h3(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}
+float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ return mix(mix(mix(h3(i),h3(i+vec3(1.,0.,0.)),f.x),mix(h3(i+vec3(0.,1.,0.)),h3(i+vec3(1.,1.,0.)),f.x),f.y),
+            mix(mix(h3(i+vec3(0.,0.,1.)),h3(i+vec3(1.,0.,1.)),f.x),mix(h3(i+vec3(0.,1.,1.)),h3(i+vec3(1.,1.,1.)),f.x),f.y),f.z);}
+vec2 rot2(vec2 p,float a){float c=cos(a),s=sin(a);return vec2(c*p.x-s*p.y,s*p.x+c*p.y);}
+float box2(vec2 p,vec2 b){vec2 d=abs(p)-b;return length(max(d,0.))+min(max(d.x,d.y),0.);}
+float toothed(vec2 p,float R,float h,float n,float a){float r=length(p),an=atan(p.y,p.x)+a;float tooth=clamp(cos(an*n)*2.2+.4,0.,1.);return r-(R+h*tooth);}
+vec3 gearLocal(vec3 p,vec3 c,vec3 gx,vec3 gy,vec3 gz,float rock){vec3 d=p-c;vec3 l=vec3(dot(d,gx),dot(d,gy),dot(d,gz));l.xy=rot2(l.xy,rock);return l;}
+float gearSDF(vec3 p,float R,float t){
+ float a=t*.45;vec2 q=p.xy;
+ float ring=max(toothed(q,R*.84,R*.13,34.,a),-(length(q)-R*.70));
+ float bar=box2(rot2(q,a+.75),vec2(R*.74,R*.055));
+ float ia=-a*1.9;float inner=max(toothed(q,R*.34,R*.07,16.,ia),-(length(q)-R*.24));
+ vec2 sq=rot2(q,ia);float spokes=min(box2(sq,vec2(R*.27,R*.035)),box2(sq,vec2(R*.035,R*.27)));float hub=length(q)-R*.08;
+ vec2 sc=q-rot2(vec2(R*.50,0.),a+.4);float sat=max(toothed(rot2(sc,0.),R*.15,R*.05,9.,a*4.2),-(length(sc)-R*.05));
+ float rivet=min(length(q-rot2(vec2(R*.62,0.),a+.75))-R*.045,length(q-rot2(vec2(-R*.62,0.),a+.75))-R*.045);
+ float flat2=min(min(min(ring,bar),min(inner,min(spokes,hub))),min(sat,rivet));
+ float th=R*.07+R*.03*step(min(min(hub,rivet),inner),0.);
+ return max(flat2,abs(p.z)-th);
+}
 void main(){
  vec2 uv=gl_FragCoord.xy/res, q=(2.*gl_FragCoord.xy-res)/res.y;
  // A gentle, screen-space refraction emanates from the pointer.
@@ -103,26 +123,34 @@ void main(){
   col=mix(col,vec3(.29,.32,.41),1.-exp(-dist*.010));
   col=mix(col,sky(ray),1.-smoothstep(.006,.026,-ray.y));
  }
- // Textured blood-orange sphere: move more slowly and bob with the surface.
- vec3 center=ball.xyz,offset=vec3(0.,2.65,0.)-center;
- float b=dot(ray,offset),disc=b*b-dot(offset,offset)+ball.w*ball.w;
- if(disc>0.){
-  float hit=-b-sqrt(disc);
-  if(hit>0.&&hit<waterDist){
-   vec3 normal=normalize(offset+ray*hit),light=normalize(vec3(-.5,.9,-.6));
-   float diffuse=max(dot(normal,light),0.);
-   float shine=pow(max(dot(reflect(-light,normal),-ray),0.),42.);
-   float tex=.5+.5*sin((normal.x*18.+normal.z*13.+time*.18)+sin(normal.y*16.)*1.6);
-   float freckles=.5+.5*sin(normal.x*42.-normal.z*37.+time*.11);
-   vec3 base=mix(vec3(.56,.10,.03),vec3(.88,.28,.07),.55*tex+.25*freckles);
-   float rim=pow(1.-max(dot(normal,-ray),0.),2.5);
-   float waterline=smoothstep(-.18,.02,normal.y);
-   base=mix(base*vec3(.72,.56,.50),base,waterline);
-   col=base*(.30+.70*diffuse)+vec3(1.,.68,.34)*shine*.42+vec3(.18,.07,.03)*rim*.25;
+ // Rusty rotating gear (after the reference photo): ray-marched extruded gear that floats and bobs.
+ float GR=ball.w*2.6;vec3 gc=vec3(ball.x,ball.y+GR*.42,ball.z);vec3 ro=vec3(0.,2.65,0.);
+ vec3 gz=normalize(vec3(-ball.x*.35,0.,-1.));vec3 gx=normalize(cross(vec3(0.,1.,0.),gz));vec3 gy=cross(gz,gx);
+ float rock=sin(time*.6)*.07;
+ vec3 oc=ro-gc;float gb=dot(ray,oc),gd=gb*gb-dot(oc,oc)+GR*GR*1.12;
+ if(gd>0.){
+  float t0=max(-gb-sqrt(gd),0.),t1=min(-gb+sqrt(gd),waterDist),tt=t0;bool hit=false;
+  for(int i=0;i<72;i++){vec3 lp=gearLocal(ro+ray*tt,gc,gx,gy,gz,rock);float d=gearSDF(lp,GR,time);if(d<.0006*tt){hit=true;break;}tt+=max(d*.65,.0008);if(tt>t1)break;}
+  if(hit&&tt<waterDist){
+   vec3 hp=ro+ray*tt;vec2 e=vec2(.0012,0.);
+   vec3 nl=normalize(vec3(gearSDF(gearLocal(hp+e.xyy,gc,gx,gy,gz,rock),GR,time)-gearSDF(gearLocal(hp-e.xyy,gc,gx,gy,gz,rock),GR,time),
+     gearSDF(gearLocal(hp+e.yxy,gc,gx,gy,gz,rock),GR,time)-gearSDF(gearLocal(hp-e.yxy,gc,gx,gy,gz,rock),GR,time),
+     gearSDF(gearLocal(hp+e.yyx,gc,gx,gy,gz,rock),GR,time)-gearSDF(gearLocal(hp-e.yyx,gc,gx,gy,gz,rock),GR,time)));
+   vec3 lp=gearLocal(hp,gc,gx,gy,gz,rock)/GR,light=normalize(vec3(-.5,.9,-.6));
+   float rust=smoothstep(.32,.72,n3(lp*9.)*.65+n3(lp*31.)*.35);float pits=.72+.28*n3(lp*95.);float streak=n3(vec3(lp.x*6.,lp.y*40.,lp.z*6.));
+   vec3 steel=vec3(.33,.31,.30)*(.85+.3*streak),rustc=mix(vec3(.30,.16,.08),vec3(.62,.34,.15),n3(lp*55.));
+   vec3 base=mix(steel,rustc,rust)*pits;
+   float diffuse=max(dot(nl,light),0.),spec=pow(max(dot(reflect(-light,nl),-ray),0.),24.)*(1.-rust)*.35;
+   float rim=pow(1.-max(dot(nl,-ray),0.),2.5);float wet=smoothstep(.05,-.05,hp.y-height(hp.xz)-.03);
+   base*=mix(1.,.62,wet);
+   col=base*(.28+.72*diffuse)+vec3(1.,.8,.6)*spec+vec3(.25,.14,.07)*rim*.25;
   }
  }
  float vign=1.-.22*dot(q*.55,q*.55);col*=vign;gl_FragColor=vec4(pow(max(col,0.),vec3(.85)),1.);
 }`;
+function gear2(x,y,R,t){const rot=(px,py,a)=>[Math.cos(a)*px-Math.sin(a)*py,Math.sin(a)*px+Math.cos(a)*py],box=(px,py,bx,by)=>{const dx=Math.abs(px)-bx,dy=Math.abs(py)-by;return Math.hypot(Math.max(dx,0),Math.max(dy,0))+Math.min(Math.max(dx,dy),0);},tooth=(px,py,r0,hh,n,a)=>{const r=Math.hypot(px,py),an=Math.atan2(py,px)+a;return r-(r0+hh*Math.min(1,Math.max(0,Math.cos(an*n)*2.2+.4)));};
+ const a=t*.45,r=Math.hypot(x,y),ring=Math.max(tooth(x,y,R*.84,R*.13,34,a),-(r-R*.70)),[bx,by]=rot(x,y,a+.75),bar=box(bx,by,R*.74,R*.055),ia=-a*1.9,inner=Math.max(tooth(x,y,R*.34,R*.07,16,ia),-(r-R*.24)),[sx,sy]=rot(x,y,ia),spokes=Math.min(box(sx,sy,R*.27,R*.035),box(sx,sy,R*.035,R*.27)),hub=r-R*.08;
+ return Math.min(ring,bar,inner,spokes,hub);}
 class Waves extends React.Component{
  constructor(p){super(p);this.frame=0;this.clock=0;this.seed=Math.random()*1000;this.lastFrame=null;this.last=null;this.ripples=[];this.draw=this.draw.bind(this);this.move=this.move.bind(this);this.visibility=this.visibility.bind(this);}
  componentDidMount(){this.media=matchMedia('(prefers-reduced-motion: reduce)');this.init();this.observer=new ResizeObserver(()=>{if(!this.frame)this.draw(performance.now())});this.observer.observe(this.canvas);document.addEventListener('visibilitychange',this.visibility);this.draw(performance.now());}
@@ -140,16 +168,16 @@ class Waves extends React.Component{
  const c=this.ctx,t=this.clock/1000,ww=Math.min(W,280),hh=Math.max(1,Math.round(ww*H/W));if(!this.low){this.low=document.createElement('canvas');this.lctx=this.low.getContext('2d');}if(this.low.width!==ww||this.low.height!==hh){this.low.width=ww;this.low.height=hh;this.pixels=this.lctx.createImageData(ww,hh);}const data=this.pixels.data;
  const waveList=this.ocean.waves;
  const norm=(x,y,z)=>{let l=Math.hypot(x,y,z);return [x/l,y/l,z/l]};const sky=y=>{let m=Math.pow(Math.max(0,y),.43);return [.29-.247*m,.32-.268*m,.41-.32*m]};const sun=norm(-.25,.25,.935),now=performance.now();
- const [bx,by,bz,br]=this.ocean.ball,ox=-bx,oy=2.65-by,oz=-bz,ballC=ox*ox+oy*oy+oz*oz-br*br,light=norm(-.5,.9,-.6);
+ const [bx,by,bz,br]=this.ocean.ball,GRc=br*2.6,gyc=by+GRc*.42,gzc=bz;
  for(let y=0;y<hh;y++)for(let x=0;x<ww;x++){
  let u=(x+.5)/ww,v=1-(y+.5)/hh,qx=(2*u-1)*W/H,qy=2*v-1;for(const r of this.ripples){let age=(now-r.time)/3900,dx=(u-r.x)*W/H,dy=v-r.y,d=Math.hypot(dx,dy),q=(d-(.01+.28*age))/.053;if(d>.001&&Math.abs(q)<2){let a=.012*Math.sin(q*4)*Math.exp(-q*q*1.6)*Math.min(1,age/.16)*Math.pow(1-age,1.5);qx+=dx/d*a;qy+=dy/d*a;}}
  const [rx,ry,rz]=norm(qx*.68,qy*.68-.30,1);let rgb=sky(ry),waterDist=Infinity;
  if(ry<-.006){let dist=2.65/-ry;for(let i=0;i<3;i++){let px=rx*dist,pz=rz*dist,ht=0;for(let j=0;j<4;j++){let [kx,kz,a,ph]=waveList[j];ht+=a*Math.sin(kx*px+kz*pz+ph);}dist=.45*dist+.55*(2.65-ht)/-ry;}waterDist=dist;let px=rx*dist,pz=rz*dist,sx=0,sz=0,detail=Math.max(0,Math.min(1,(75-dist)/59));for(let j=0;j<8;j++){let [kx,kz,a,ph]=waveList[j],d=a*Math.cos(kx*px+kz*pz+ph)*(j<4?1:detail);sx+=kx*d;sz+=kz*d;}const [nx,ny,nz]=norm(-sx,1,-sz);let dot=nx*rx+ny*ry+nz*rz,f=.035+.965*Math.pow(1-Math.max(0,-dot),4.5),vx=rx-2*dot*nx,vy=ry-2*dot*ny,vz=rz-2*dot*nz,sp=Math.max(0,vx*sun[0]+vy*sun[1]+vz*sun[2]),shine=Math.pow(sp,70)*.56,broad=Math.pow(sp,12)*.35,ref=sky(vy),shade=.55+.45*(-.4*nx+.7*ny+.5*nz),fog=1-Math.exp(-dist*.010);let mix=Math.max(0,Math.min(1,(-ry-.006)/.020));for(let i=0;i<3;i++){let base=[.035,.058,.115][i]*shade*(1-f)+ref[i]*f+[.54,.55,.68][i]*shine+[.16,.18,.27][i]*broad;base=base*(1-fog)+[.29,.32,.41][i]*fog;rgb[i]=rgb[i]*(1-mix)+base*mix;}}
- const b=rx*ox+ry*oy+rz*oz,disc=b*b-ballC;if(disc>0){const hit=-b-Math.sqrt(disc);if(hit>0&&hit<waterDist){const [nx,ny,nz]=norm(ox+rx*hit,oy+ry*hit,oz+rz*hit),d=nx*light[0]+ny*light[1]+nz*light[2],diffuse=Math.max(0,d),spec=Math.pow(Math.max(0,-rx*(2*d*nx-light[0])-ry*(2*d*ny-light[1])-rz*(2*d*nz-light[2])),42)*.42,tex=.5+.5*Math.sin((nx*18+nz*13+t*.18)+Math.sin(ny*16)*1.6),freckles=.5+.5*Math.sin(nx*42-nz*37+t*.11),mixAmt=.55*tex+.25*freckles,waterline=Math.max(0,Math.min(1,(ny+.18)/.20)),rim=Math.pow(1-Math.max(0,-(nx*rx+ny*ry+nz*rz)),2.5);let base=[.56+(.88-.56)*mixAmt,.10+(.28-.10)*mixAmt,.03+(.07-.03)*mixAmt];base=base.map((v,i)=>(( [.72,.56,.50][i]*(1-waterline)+waterline)*v));rgb=base.map((v,i)=>v*(.30+.70*diffuse)+[1,.68,.34][i]*spec+[.18,.07,.03][i]*rim*.25);}}
+ if(rz>0){const gt=gzc/rz;if(gt>0&&gt<waterDist){const lx=rx*gt-bx,ly=2.65+ry*gt-gyc;if(lx*lx+ly*ly<GRc*GRc*1.1){const d=gear2(lx,ly,GRc,t);if(d<0){const n=(Math.sin(lx*913.1+ly*377.7)*43758.5453)%1,rust=Math.abs(n)>.42?1:0,sh=.75+.25*Math.abs(Math.sin(lx*61+ly*47));rgb=(rust?[.55,.30,.13]:[.34,.31,.30]).map(c=>c*sh*(.55+.45*Math.max(0,.5-ly/GRc*.5)));}}}}
  const vign=1-.22*(qx*qx+qy*qy)*.55*.55,k=(y*ww+x)*4;for(let i=0;i<3;i++)data[k+i]=255*Math.pow(Math.max(0,rgb[i]*vign),.85);data[k+3]=255;}
  this.lctx.putImageData(this.pixels,0,0);c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';c.drawImage(this.low,0,0,W,H);
  }
- render(){return h('div',{className:'signal ocean',onPointerMove:this.move},h('canvas',{className:'ocean-art',role:'img','aria-label':'Gently rolling animated ocean at twilight with a floating blood-orange ball',ref:e=>{if(e&&!this.ctx)this.canvas=e;}}),h('canvas',{className:'ocean-art',role:'img','aria-label':'Gently rolling animated ocean with a floating blood-orange ball (Canvas fallback)',style:{display:'none'},ref:e=>{if(e)this.fallback=e;}}));}
+ render(){return h('div',{className:'signal ocean',onPointerMove:this.move},h('canvas',{className:'ocean-art',role:'img','aria-label':'Gently rolling animated ocean at twilight with a rusty gear turning on the surface',ref:e=>{if(e&&!this.ctx)this.canvas=e;}}),h('canvas',{className:'ocean-art',role:'img','aria-label':'Gently rolling animated ocean with a rusty gear turning on the surface (Canvas fallback)',style:{display:'none'},ref:e=>{if(e)this.fallback=e;}}));}
 }
 class Hero extends React.Component{
  constructor(p){super(p);this.state={paused:typeof matchMedia!=='undefined'&&matchMedia('(prefers-reduced-motion: reduce)').matches};}
@@ -278,28 +306,41 @@ const ROBOT_HEAD_SIDE=['..ooooooooooo.......','.owRwwwwwwwwwo......','.owwwwwwww
 const ROBOT_HEAD_FRONT=['..oooooooooooo......','.owwwwwwRwwwwwo.....','.owwwoooooowwwo.....','.owwollllllowwo.....','.owwollhlllowwo.....','.ogwollllllowgo.....','.ogggoooooogggo.....','..oooooooooooo......'];
 const ROBOT_BODY=['......orro..........','...oooooooooo.......','..owwwwwwwwwwo......','.owwoddddddowwo.....','.owwoddwdddowwo.....','.ogwoddwdddowgo.....','.ow.oddddddo.wo.....','.oo.oggggggo.oo.....','....owwwwwwo........'];
 const ROBOT_LEGS=[['....owo..owo........','...owo....owo.......','...oo......oo.......'],['.....owoowo.........','.....owoowo.........','.....oo..oo.........'],['....owo..owo........','....owo..owo........','....oo....oo........']];
-const ROBOT_COLORS={o:'#141418',w:'#ececf2',g:'#a7a7b4',d:'#2a2a33',l:'#050507',h:'#a5a0ff',r:'#e0283a',R:'#e0283a'};
+const ROBOT_COLORS={c:'#f4f1e8',f:'#ff6a1a',o:'#141418',w:'#ececf2',g:'#a7a7b4',d:'#2a2a33',l:'#050507',h:'#a5a0ff',r:'#e0283a',R:'#e0283a'};
 const ROBOT_BEAM=(()=>{const cells=[];for(let k=1;k<=14;k++){const half=Math.floor(k/2.2);for(let y=4-half;y<=4+half;y++){if(y<0||y>19)continue;const edge=y===4-half||y===4+half;cells.push([19+k,y,(edge?.6:.3)*(1-k/18)]);}}return cells;})();
-function robotRects(rows,dy,keyp){const out=[];rows.forEach((row,y)=>[...row].forEach((c,x)=>{if(c!=='.')out.push(h('rect',{key:keyp+x+'-'+(y+dy),x,y:y+dy,width:1,height:1,fill:ROBOT_COLORS[c],className:c==='R'?'robot-rec':c==='r'?'robot-light':c==='h'?'robot-glint':undefined}));}));return out;}
+const ROBOT_SMOKE_ROW='...............cccf..';
+const THOUGHTS={
+ rainbow:['..RRRRR..','.ROOOOOR.','ROYYYYYOR','OYGGGGGYO','YGBBBBBGY','GB.....BG'],
+ unicorn:['Y........','.YUUP....','.UUUPP...','UUkUUPP..','UUUUUUP..','.UUUUUUP.','....UUUU.','....UUUU.'],
+ sandwich:['.TTTTTTT.','TTTTTTTTT','LLLLLLLLL','MMMMMMMMM','CCCCCCCCC','TTTTTTTTT']};
+const THOUGHT_COLORS={R:'#e0283a',O:'#ff8c1a',Y:'#ffd23f',G:'#4cc35a',B:'#4f7bff',U:'#d9d4ff',P:'#ff7eb6',k:'#141418',T:'#e3a857',L:'#5cc04a',M:'#e0283a',C:'#ffd23f'};
+function ThoughtBubble({kind}){const icon=THOUGHTS[kind],ih=icon.length,iw=icon[0].length,W=15,H=11,ox=Math.floor((W-iw)/2),oy=Math.floor((H-1-ih)/2)+1,cells=[];
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const corner=(x===0||x===W-1)&&(y===0||y===H-1);if(corner)continue;const border=x===0||x===W-1||y===0||y===H-1||((x===1||x===W-2)&&(y===1||y===H-2));if(border&&!(x>0&&x<W-1&&y>0&&y<H-1&&!((x===1||x===W-2)&&(y===1||y===H-2))))cells.push(h('rect',{key:'b'+x+'-'+y,x,y,width:1,height:1,fill:(x===1||x===W-2)&&(y===1||y===H-2)?'#141418':'#141418'}));else cells.push(h('rect',{key:'f'+x+'-'+y,x,y,width:1,height:1,fill:'#ececf2'}));}
+ icon.forEach((row,y)=>[...row].forEach((c,x)=>{if(c!=='.')cells.push(h('rect',{key:'i'+x+'-'+y,x:ox+x,y:oy+y,width:1,height:1,fill:THOUGHT_COLORS[c]}));}));
+ [[W-4,H+1,2],[W-2,H+3,1]].forEach(([x,y,s],i)=>{cells.push(h('rect',{key:'d'+i,x:x-.5,y:y-.5,width:s+1,height:s+1,fill:'#141418'}),h('rect',{key:'e'+i,x,y,width:s,height:s,fill:'#ececf2'}));});
+ return h('svg',{className:'robot-think',viewBox:'-1 -1 17 17',shapeRendering:'crispEdges',focusable:'false'},cells);}
+function robotRects(rows,dy,keyp){const out=[];rows.forEach((row,y)=>[...row].forEach((c,x)=>{if(c!=='.')out.push(h('rect',{key:keyp+x+'-'+(y+dy),x,y:y+dy,width:1,height:1,fill:ROBOT_COLORS[c],className:c==='f'?'robot-ember':c==='R'?'robot-rec':c==='r'?'robot-light':c==='h'?'robot-glint':undefined}));}));return out;}
 class PixelRobot extends React.Component{
- constructor(p){super(p);this.state={x:0,dir:1,step:0,look:false};this.timer=0;this.lookUntil=0;this.nextLook=performance.now()+5000+Math.random()*5000;this.hover=false;this.tick=this.tick.bind(this);}
+ constructor(p){super(p);this.state={x:0,dir:1,step:0,look:false,brk:false,thought:'rainbow'};this.timer=0;this.lookUntil=0;this.nextLook=performance.now()+5000+Math.random()*5000;this.hover=false;this.tick=this.tick.bind(this);}
  componentDidMount(){this.reduce=matchMedia('(prefers-reduced-motion: reduce)');this.timer=setInterval(this.tick,140);}
  componentWillUnmount(){clearInterval(this.timer);}
- tick(){if(document.hidden||!this.track)return;const now=performance.now(),max=Math.max(0,this.track.clientWidth-64);
+ tick(){if(document.hidden||!this.track)return;const now=performance.now(),max=Math.max(0,this.track.clientWidth-80);
   let {x,dir,step,look}=this.state;
-  if(this.hover){if(!look)this.setState({look:true,step:2});return;}
+  if(this.hover&&!this.state.brk){if(!look)this.setState({look:true,step:2});return;}
   if(this.reduce.matches){if(look||step!==2)this.setState({look:false,step:2});return;}
   if(look){if(now<this.lookUntil)return;this.nextLook=now+6000+Math.random()*7000;this.setState({look:false});return;}
+  if(this.state.brk){if(now<this.breakUntil)return;this.nextLook=now+5000+Math.random()*6000;this.setState({brk:false,look:false});return;}
   if(now>this.nextLook){this.lookUntil=now+2000+Math.random()*800;this.setState({look:true,step:2});return;}
-  x+=dir*2;if(x>=max){x=max;dir=-1;}else if(x<=0){x=0;dir=1;}
+  x+=dir*2;if(x>=max){x=max;dir=-1;const kinds=['rainbow','unicorn','sandwich'];this.breakUntil=now+7500;this.setState({x,dir,step:2,brk:true,thought:kinds[Math.floor(Math.random()*kinds.length)%3]});return;}else if(x<=0){x=0;dir=1;}
   this.setState({x,dir,step:step===0?1:0});}
- render(){const {x,dir,step,look}=this.state;
+ render(){const {x,dir,step,brk,thought}=this.state,look=this.state.look||brk;
   return h('div',{className:'robot-track','aria-hidden':true,ref:e=>this.track=e},
-   h('div',{className:'robot'+(look?' is-looking':''),style:{transform:`translateX(${x}px)`},onPointerEnter:()=>{this.hover=true;this.tick();},onPointerLeave:()=>{this.hover=false;this.nextLook=performance.now()+6000;this.setState({look:false});}},
-    look?h('span',{className:'robot-rec-tag'},h('i',null),'REC'):null,
+   h('div',{className:'robot'+(look?' is-looking':'')+(brk?' is-break':''),style:{transform:`translateX(${x}px)`},onPointerEnter:()=>{this.hover=true;this.tick();},onPointerLeave:()=>{this.hover=false;this.nextLook=performance.now()+6000;this.setState({look:false});}},
+    look&&!brk?h('span',{className:'robot-rec-tag'},h('i',null),'REC'):null,
+    brk?h(ThoughtBubble,{kind:thought,key:'tb'}):null,
     h('svg',{className:'robot-sprite',viewBox:'0 0 34 20',shapeRendering:'crispEdges',focusable:'false',style:{transform:look?'none':`scaleX(${dir})`}},
      look?null:h('g',{className:'robot-beam'},ROBOT_BEAM.map(([bx,by,o])=>h('rect',{key:'v'+bx+'-'+by,x:bx,y:by,width:1,height:1,fill:'#cfcaff',opacity:o}))),
-     robotRects(look?ROBOT_HEAD_FRONT:ROBOT_HEAD_SIDE,0,'h'),robotRects(ROBOT_BODY,8,'b'),robotRects(ROBOT_LEGS[step],17,'l'))));}
+     robotRects(look?ROBOT_HEAD_FRONT:ROBOT_HEAD_SIDE,0,'h'),brk?h('g',{className:'robot-cig'},robotRects([ROBOT_SMOKE_ROW],6,'c'),[0,1,2].map(i=>h('rect',{key:'p'+i,className:'robot-puff robot-puff-'+i,x:18,y:5,width:1+(i===1?1:0),height:1+(i===1?1:0),fill:'#c9c9d4'}))):null,robotRects(ROBOT_BODY,8,'b'),robotRects(ROBOT_LEGS[step],17,'l'))));}
 }
 function Footer(){return h('footer',{id:'contact',className:'footer'},h('div',{className:'wrap footerin'},h('div',{className:'has-mist'},h(MistField),h('h2',null,h('span',{className:'footer-cta'},h('span',null,'Still Interested? Get in Touch'),h('span',{className:'footer-cta-arrow','aria-hidden':true},h(PixelArrow))))),h('div',{className:'footerlinks'},h('a',{href:'mailto:njogriffen@gmail.com'},'Email ↗'),h('a',{href:'https://scholar.google.com/citations?user=D9W0K2QAAAAJ&hl=en'},'Google Scholar ↗'),h('a',{href:'https://orcid.org/0009-0007-7212-3228'},'ORCID ↗'))),h('div',{className:'robot-wrap'},h(PixelRobot)));}
 
