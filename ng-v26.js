@@ -113,8 +113,29 @@ vec3 nested(vec2 sc){vec2 sp=sc;
   sp=q;
  }
  return vec3(hsh(floor(sp*4.)+floor(time*12.)))*.5;}
-vec3 screenColor(vec2 sc,vec3 card){float slot=mod(floor(time/9.),4.);float ph=fract(time/9.)*9.;
- vec3 c=slot==1.?matrixRain(sc):slot==3.?nested(sc):card;
+// Pixel homage to Van Gogh's The Starry Night (1889): swirling sky, haloed stars, moon, cypress, village.
+vec3 starry(vec2 sc){vec2 u=(floor((sc-vec2(14.,12.))*2.)+.5)/vec2(72.,44.);float A=36./22.;vec2 P=vec2(u.x*A,u.y);
+ vec3 c=mix(vec3(.10,.20,.50),vec3(.16,.30,.58),u.y);
+ float w=sin(u.x*13.+sin(u.y*9.+time*.35)*2.2-time*.25+u.y*6.);
+ if(w>.55)c=vec3(.30,.50,.82);if(w>.85)c=vec3(.70,.82,.90);
+ vec2 sw=P-vec2(.46*A,.30);float r=length(sw*vec2(1.,1.5)),an=atan(sw.y,sw.x);
+ if(r<.20){float sp=fract(an/6.2832+r*5.-time*.07);c=sp<.3?vec3(.78,.88,.92):sp<.55?vec3(.32,.52,.85):c;}
+ for(int i=0;i<7;i++){vec2 sp=i==0?vec2(.13,.13):i==1?vec2(.30,.08):i==2?vec2(.62,.10):i==3?vec2(.76,.30):i==4?vec2(.55,.45):i==5?vec2(.24,.40):vec2(.92,.40);
+  float d=length(P-vec2(sp.x*A,sp.y));float tw=.004*sin(time*2.+float(i)*1.7);
+  if(d<.075+tw)c=mod(floor(d*70.),2.)<1.?vec3(.86,.86,.55):vec3(.42,.58,.80);
+  if(d<.035+tw)c=vec3(1.,.86,.30);}
+ float dm=length(P-vec2(.88*A,.15));if(dm<.13)c=mod(floor(dm*60.),2.)<1.?vec3(1.,.80,.30):vec3(.95,.70,.25);
+ if(dm<.075)c=length(P-vec2(.88*A+.035,.13))<.065?vec3(.98,.62,.15):vec3(1.,.90,.45);
+ float hill=.70+.06*sin(u.x*5.+1.)+.03*sin(u.x*13.);
+ if(u.y>hill){c=mix(vec3(.10,.18,.40),vec3(.05,.08,.22),(u.y-hill)*3.);if(mod(floor(u.x*30.+u.y*20.),3.)<1.)c*=1.25;}
+ float vy=.82+.02*sin(u.x*7.);
+ if(u.y>vy&&u.x>.30){vec2 hc=floor(vec2(u.x*20.,u.y*30.));float hs=hsh(hc);c=hs<.55?vec3(.14,.18,.30):c;if(hs<.15)c=vec3(1.,.85,.35);}
+ if(abs(u.x-.62)<(u.y-.58)*.08&&u.y>.58&&u.y<vy+.04)c=vec3(.08,.12,.25);
+ float cy=clamp((u.y-.04)/.96,0.,1.);float hw=.085*cy+.012*sin(u.y*28.+time*.8)*cy;
+ if(abs(u.x-.13-.01*sin(u.y*9.))<hw&&u.y>.04){c=vec3(.04,.11,.07);if(mod(floor(u.y*44.+u.x*30.+time*1.5),3.)<1.)c=vec3(.14,.28,.14);}
+ return c;}
+vec3 screenColor(vec2 sc,vec3 card){float slot=mod(floor(time/9.),6.);float ph=fract(time/9.)*9.;
+ vec3 c=slot==1.?matrixRain(sc):slot==3.?nested(sc):slot==5.?starry(sc):card;
  if(ph<.35)c=vec3(hsh(floor(sc*3.)+floor(time*20.)));
  return c;}
 void main(){
