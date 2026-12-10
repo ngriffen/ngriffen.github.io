@@ -105,3 +105,4 @@ body{background:#09090b}
 @media (max-width:759px){.robot-wrap{padding-top:80px}}
 .robot-think-next{animation-duration:.15s}
 .footerlinks a{display:inline-flex;align-items:center;gap:2px}.footerlinks .link-arrow{width:11px;height:11px;flex:none}
+.journey-cite{display:block;margin-top:10px;font-style:normal;font-size:14px;color:#a5a0ff;letter-spacing:.02em}
