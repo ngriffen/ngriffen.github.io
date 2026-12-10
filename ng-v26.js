@@ -150,31 +150,56 @@ void main(){
  o.xy=vec2(cr*o.x+sr*o.y,-sr*o.x+cr*o.y);d.xy=vec2(cr*d.x+sr*d.y,-sr*d.x+cr*d.y);
  d=sign(d)*max(abs(d),vec3(1e-5));
  float tb=1e9;vec3 bn=vec3(0.),bmn=vec3(0.),bmx=vec3(0.);float bid=-1.;
- for(int i=0;i<4;i++){
-  vec3 mn,mx;
-  if(i==0){mn=vec3(-.406,-.25,-.10);mx=vec3(.406,.4375,0.);}
-  else if(i==1){mn=vec3(-.30,-.16,-.40);mx=vec3(.30,.38,-.10);}
-  else if(i==2){mn=vec3(-.125,-.3125,-.22);mx=vec3(.125,-.25,-.06);}
-  else{mn=vec3(-.28,-.4375,-.34);mx=vec3(.28,-.3125,.02);}
+ // Boxes: 0 bezel, 2 swivel neck, 3 pedestal.
+ for(int i=0;i<3;i++){
+  vec3 mn,mx;float id;
+  if(i==0){mn=vec3(-.406,-.25,-.12);mx=vec3(.406,.4375,0.);id=0.;}
+  else if(i==1){mn=vec3(-.10,-.3125,-.36);mx=vec3(.10,-.24,-.14);id=2.;}
+  else{mn=vec3(-.26,-.40,-.46);mx=vec3(.26,-.3125,-.02);id=3.;}
   vec3 t0=(mn-o)/d,t1=(mx-o)/d,a=min(t0,t1),b=max(t0,t1);
   float tn=max(max(a.x,a.y),a.z),tf=min(min(b.x,b.y),b.z);
-  if(tn<tf&&tn>0.&&tn<tb){tb=tn;bid=float(i);bmn=mn;bmx=mx;
+  if(tn<tf&&tn>0.&&tn<tb){tb=tn;bid=id;bmn=mn;bmx=mx;
    bn=tn==a.x?vec3(-sign(d.x),0.,0.):tn==a.y?vec3(0.,-sign(d.y),0.):vec3(0.,0.,-sign(d.z));}
  }
+ // 1: the CRT's deep, angular back shell, a frustum tapering from the bezel to a smaller rear plate.
+ const float Z0=-.12,L=.60,W0=.37,W1=.22,T0=.40,T1=.27,B0=-.22,B1=-.15;
+ float sw=(W0-W1)/L,st=(T0-T1)/L,sb=(B1-B0)/L;
+ vec4 PL[6];
+ PL[0]=vec4(1.,0.,-sw,W0-sw*Z0);PL[1]=vec4(-1.,0.,-sw,W0-sw*Z0);
+ PL[2]=vec4(0.,1.,-st,T0-st*Z0);PL[3]=vec4(0.,-1.,-sb,-B0-sb*Z0);
+ PL[4]=vec4(0.,0.,-1.,-(Z0-L));PL[5]=vec4(0.,0.,1.,Z0);
+ float fn=-1e9,ff=1e9;vec3 fnorm=vec3(0.);bool fmiss=false;
+ for(int i=0;i<6;i++){vec3 N=PL[i].xyz;float den=dot(N,d),num=PL[i].w-dot(N,o);
+  if(abs(den)<1e-6){if(num<0.)fmiss=true;}
+  else if(den<0.){float t=num/den;if(t>fn){fn=t;fnorm=N;}}
+  else ff=min(ff,num/den);}
+ if(!fmiss&&fn<ff&&fn>0.&&fn<tb){tb=fn;bid=1.;bn=normalize(fnorm);}
+ // 4: loose power cord, a chain of small spheres swaying from the rear plate down into the water.
+ float cordT=1e9;vec3 cordN=vec3(0.);
+ for(int i=0;i<24;i++){float u=float(i)/23.;
+  vec3 cp=vec3(.04+.12*u+.06*sin(time*.9+u*3.)*u,-.02-.08*u-.48*u*u,Z0-L-.01-.34*u+.05*sin(time*.6+u*2.)*u);
+  vec3 oc=o-cp;float rr=.026;float bb=dot(oc,d),cc2=dot(oc,oc)-rr*rr,h2=bb*bb-cc2;
+  if(h2>0.){float t=-bb-sqrt(h2);if(t>0.&&t<cordT){cordT=t;cordN=normalize(oc+d*t);}}}
+ if(cordT<tb){tb=cordT;bid=4.;bn=cordN;}
  if(bid>-.5&&tb*S<waterDist){
   vec3 hp=ro+ray*tb*S;vec3 p=o+d*tb;
   vec3 B=vec3(.851,.812,.706),Dk=vec3(.702,.655,.537),O=vec3(.078,.078,.094);
   vec3 c=bid==1.?Dk:B;bool screen=false;bool front=bn.z>.5&&(bid==0.||bid==3.);
-  if(front){vec2 tx=clamp(floor(vec2((p.x+.5)*64.,(.5-p.y)*64.)),0.,63.);vec4 s=texture2D(spr,(tx+.5)/64.);
+  if(bid==4.){c=vec3(.13,.13,.15)+.06*step(.5,bn.y);}
+  else if(front){vec2 tx=clamp(floor(vec2((p.x+.5)*64.,(.5-p.y)*64.)),0.,63.);vec4 s=texture2D(spr,(tx+.5)/64.);
    if(s.a>.5)c=s.rgb;
    screen=bid==0.&&tx.x>=14.&&tx.x<=49.&&tx.y>=12.&&tx.y<=33.;
    if(screen)c=screenColor(vec2((p.x+.5)*64.,(.5-p.y)*64.),c);
    if(screen){c*=mod(tx.y,2.)<1.?1.:.82;c*=.93+.07*step(.5,fract(time*7.3));float roll=fract(time*.18);c*=1.-.25*smoothstep(.08,0.,abs((tx.y-12.)/22.-roll));}
+  }else if(bid==1.){
+   float e=1e9;for(int i=0;i<6;i++){vec3 N=PL[i].xyz;if(dot(normalize(N),bn)<.99)e=min(e,(PL[i].w-dot(N,p))/length(N));}
+   vec3 g=floor(p*64.)/64.;
+   if(bn.z<-.9&&abs(g.x)<.14&&g.y>-.06&&g.y<.20&&mod(floor(p.y*64.),4.)<1.5)c=O*1.6;
+   if(bn.y>.5&&g.z<-.40&&g.z>-.66&&abs(g.x)<.18&&mod(floor(p.z*64.),4.)<1.5)c=O*1.6;
+   if(abs(bn.x)>.5&&g.z<-.30&&g.z>-.62&&g.y>.0&&g.y<.22&&mod(floor(p.z*64.),5.)<1.5)c=O*1.6;
+   if(e<1.6/64.)c=O;
   }else{
    vec3 g=floor(p*64.)/64.;vec3 e3=min(p-bmn,bmx-p)+abs(bn)*9.;float e=min(min(e3.x,e3.y),e3.z);
-   if(bid==1.&&bn.z<-.5&&abs(g.x)<.2&&g.y>-.08&&g.y<.3&&mod(floor(p.y*64.),4.)<1.5)c=O*1.6;
-   if(bid==1.&&bn.y>.5&&abs(g.z+.25)<.11&&mod(floor(p.x*64.),4.)<1.5)c=O*1.6;
-   if(bid==0.&&bn.z<-.5&&g.y>.30&&g.y<.36&&abs(g.x)<.05)c=vec3(.3,.76,.35);
    if(e<1.6/64.)c=O;
   }
   vec3 nw=bn.x*cx+bn.y*cy+bn.z*cn;float shade=.48+.55*max(dot(nw,normalize(vec3(-.4,.8,-.6))),0.);
