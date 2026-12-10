@@ -62,19 +62,13 @@ body{background:#09090b}
  .footer-cta:hover .pixel-arrow,.scroll-cue:hover .pixel-arrow{animation:px-bob .6s steps(2,end) infinite}}
 @keyframes px-bob{50%{transform:translateY(12.5%)}}
 
-/* Pixel robot pacing under the footer links */
+/* Pixel robot pacing under the footer links (movement driven by JS in steps) */
 .robot-wrap{padding-top:26px;padding-bottom:8px}
-.robot-track{position:relative;height:56px;max-width:345px}
-.robot{position:absolute;left:0;bottom:0;width:48px;height:56px;animation:robot-pace 14s steps(150,end) infinite}
-.robot-sprite{width:100%;height:100%;display:block;animation:robot-turn 14s steps(1,end) infinite;filter:drop-shadow(0 4px 0 rgba(9,9,11,.45))}
-.robot-legs-b{visibility:hidden}
-.robot-legs-a{animation:robot-step-a .5s steps(1,end) infinite}
-.robot-legs-b{animation:robot-step-b .5s steps(1,end) infinite}
-.robot-light{animation:robot-blink 1.6s steps(1,end) infinite}
-.robot:hover,.robot:hover .robot-sprite,.robot:hover .robot-legs{animation-play-state:paused}
-@keyframes robot-pace{0%{left:0}50%{left:calc(100% - 48px)}100%{left:0}}
-@keyframes robot-turn{0%{transform:scaleX(1)}50%{transform:scaleX(-1)}}
-@keyframes robot-step-a{0%{visibility:visible}50%{visibility:hidden}}
-@keyframes robot-step-b{0%{visibility:hidden}50%{visibility:visible}}
-@keyframes robot-blink{0%{fill:#e0552a}70%{fill:#ffb08f}}
-@media (prefers-reduced-motion:reduce){.robot,.robot-sprite,.robot-legs,.robot-light{animation:none!important}.robot-legs-b{visibility:hidden}}
+.robot-track{position:relative;height:76px;max-width:345px}
+.robot{position:absolute;left:0;bottom:0;width:64px;height:76px}
+.robot-sprite{width:100%;height:100%;display:block;filter:drop-shadow(0 4px 0 rgba(9,9,11,.45))}
+.robot-light{animation:robot-blink 1.4s steps(1,end) infinite}
+.robot.is-looking .robot-light{animation:none;fill:#ff4757}
+.robot.is-looking .robot-sprite{filter:drop-shadow(0 4px 0 rgba(9,9,11,.45)) drop-shadow(0 0 3px rgba(224,40,58,.55))}
+@keyframes robot-blink{0%{fill:#e0283a}60%{fill:#7a1420}}
+@media (prefers-reduced-motion:reduce){.robot-light{animation:none}}

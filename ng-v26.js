@@ -272,16 +272,32 @@ function Research(){return h('section',{id:'research',className:'section paper'}
 function ProjectArt({kind}){const art=kind==='clusters'?Array.from({length:3},(_,j)=>Array.from({length:26},(_,i)=>h('circle',{key:j+'-'+i,cx:[104,289,210][j]+Math.sin(i*2.39+j)*(8+i%8*4.4),cy:[68,55,115][j]+Math.cos(i*1.83+j)*(7+i%6*4),r:i%6===0?2.8:1.8,fill:['#b5b0ff','#7770d8','#a7a7b0'][j],opacity:.8}))):[h('path',{key:'a',d:'M24 113L65 105L103 118L141 76L181 82L221 59L261 88L301 48L341 61L383 35',fill:'none',stroke:'#a5a0ff',strokeWidth:1.8}),h('path',{key:'b',d:'M24 113L65 105L103 118L141 76L181 82L221 59L261 88L301 48L341 61L383 35V145H24Z',fill:'#7369ff',opacity:.13})];return h('div',{className:'project-visual','aria-hidden':true},h('svg',{viewBox:'0 0 420 170'},[30,65,100,135].map(y=>h('path',{key:y,d:`M15 ${y}H405`,stroke:'#353535',strokeDasharray:'3 5'})),art,h('text',{x:15,y:159,fontSize:8,fill:'#909090',fontFamily:'monospace'},'ILLUSTRATIVE GRAPHIC')));}
 function DataAnalysis(){return h('section',{id:'data',className:'section'},h('div',{className:'wrap'},h(SectionHead,{title:'Data Science'}),h('div',{className:'projects'},projects.map(p=>h('a',{key:p.number,className:'project',href:p.link},h(ProjectArt,{kind:p.kind}),h('div',{className:'project-copy'},h('span',{className:'eyebrow'},'Case study / '+p.number),h('h3',null,p.title),h('p',null,p.desc),h('div',{className:'project-foot'},h('span',{className:'mono'},p.methods),h('span',null,'View project ↗'))))))));}
 function About(){return h('section',{id:'about',className:'section paper'},h('div',{className:'wrap'},h(SectionHead,{title:'Experience'}),h('div',{className:'split'},h('div',null,h('p',{className:'lead'},'Methods & Tools'),h('p',{className:'summary'},'Experimental design, statistical modelling and computational analysis.'),h('div',{className:'themes'},['Python','R','Bayesian Statistics','Frequentist Statistics','Machine Learning','NLP'].map(t=>h('span',{className:'chip',key:t},t)))),h('div',{className:'about-roles'},roles.map(([year,title,detail])=>h('div',{className:'role',key:title},h('span',{className:'mono'},year),h('div',null,h('strong',null,title),h('p',null,detail))))))));}
-/* Pixel robot that paces under the footer links. Two walking frames, blinking antenna. */
-const ROBOT_TOP=['.....a......','.....o......','...oooooo...','..obbbbbbo..','..obkkkkbo..','..obkkekeo..','..obbbbbso..','...oooooo...','..obbbbbbo..','obbbbsbbbbso','..obbbbbso..','...oooooo...'];
-const ROBOT_LEGS=[['...os..so...','..oss..sso..'],['....os.so...','...oss.sso..']];
-const ROBOT_COLORS={o:'#1b1640',b:'#a5a0ff',s:'#6d66e8',k:'#09090b',e:'#e8e6ff',a:'#e0552a'};
-function robotRects(rows,dy,keyp){const out=[];rows.forEach((row,y)=>[...row].forEach((c,x)=>{if(c!=='.')out.push(h('rect',{key:keyp+x+'-'+(y+dy),x,y:y+dy,width:1,height:1,fill:ROBOT_COLORS[c],className:c==='a'?'robot-light':undefined}));}));return out;}
-function PixelRobot(){return h('div',{className:'robot-track','aria-hidden':true},
- h('div',{className:'robot'},h('svg',{className:'robot-sprite',viewBox:'0 0 12 14',shapeRendering:'crispEdges',focusable:'false'},
-  robotRects(ROBOT_TOP,0,'t'),
-  h('g',{className:'robot-legs robot-legs-a'},robotRects(ROBOT_LEGS[0],12,'a')),
-  h('g',{className:'robot-legs robot-legs-b'},robotRects(ROBOT_LEGS[1],12,'b')))));}
+/* Pixel robot with a camera head that paces under the footer links and now and then
+   stops to turn its lens toward the screen (also on hover). */
+const ROBOT_HEAD_SIDE=['...oooooooooo...','..owwwwwwwwwwo..','..owwwwwwwwwllo.','..owwwwwwwwwlho.','..ogwwwwwwwwllo.','..ogggggggggllo.','...ooooooooooo..'];
+const ROBOT_HEAD_FRONT=['...oooooooooo...','..owwwwwwwwwwo..','..owllllllllwo..','..owllllllhlwo..','..owllllllllwo..','..ogllllllllgo..','...oooooooooo...'];
+const ROBOT_BODY=['......orro......','...oooooooooo...','..owwwwwwwwwwo..','.owwoddddddowwo.','.owwoddwdddowwo.','.ogwoddwdddowgo.','.ow.oddddddo.wo.','.oo.oggggggo.oo.','....owwwwwwo....'];
+const ROBOT_LEGS=[['....owo..owo....','...owo....owo...','...oo......oo...'],['.....owoowo.....','.....owoowo.....','.....oo..oo.....'],['....owo..owo....','....owo..owo....','....oo....oo....']];
+const ROBOT_COLORS={o:'#141418',w:'#ececf2',g:'#a7a7b4',d:'#2a2a33',l:'#050507',h:'#a5a0ff',r:'#e0283a'};
+function robotRects(rows,dy,keyp){const out=[];rows.forEach((row,y)=>[...row].forEach((c,x)=>{if(c!=='.')out.push(h('rect',{key:keyp+x+'-'+(y+dy),x,y:y+dy,width:1,height:1,fill:ROBOT_COLORS[c],className:c==='r'?'robot-light':undefined}));}));return out;}
+class PixelRobot extends React.Component{
+ constructor(p){super(p);this.state={x:0,dir:1,step:0,look:false};this.timer=0;this.lookUntil=0;this.nextLook=performance.now()+5000+Math.random()*5000;this.hover=false;this.tick=this.tick.bind(this);}
+ componentDidMount(){this.reduce=matchMedia('(prefers-reduced-motion: reduce)');this.timer=setInterval(this.tick,120);}
+ componentWillUnmount(){clearInterval(this.timer);}
+ tick(){if(document.hidden||!this.track)return;const now=performance.now(),max=Math.max(0,this.track.clientWidth-64);
+  let {x,dir,step,look}=this.state;
+  if(this.hover){if(!look)this.setState({look:true,step:2});return;}
+  if(this.reduce.matches){if(look||step!==2)this.setState({look:false,step:2});return;}
+  if(look){if(now<this.lookUntil)return;this.nextLook=now+6000+Math.random()*7000;this.setState({look:false});return;}
+  if(now>this.nextLook){this.lookUntil=now+1800+Math.random()*800;this.setState({look:true,step:2});return;}
+  x+=dir*3;if(x>=max){x=max;dir=-1;}else if(x<=0){x=0;dir=1;}
+  this.setState({x,dir,step:step===0?1:0});}
+ render(){const {x,dir,step,look}=this.state;
+  return h('div',{className:'robot-track','aria-hidden':true,ref:e=>this.track=e},
+   h('div',{className:'robot'+(look?' is-looking':''),style:{transform:`translateX(${x}px)`},onPointerEnter:()=>{this.hover=true;this.tick();},onPointerLeave:()=>{this.hover=false;this.nextLook=performance.now()+6000;this.setState({look:false});}},
+    h('svg',{className:'robot-sprite',viewBox:'0 0 16 19',shapeRendering:'crispEdges',focusable:'false',style:{transform:look?'none':`scaleX(${dir})`}},
+     robotRects(look?ROBOT_HEAD_FRONT:ROBOT_HEAD_SIDE,0,'h'),robotRects(ROBOT_BODY,7,'b'),robotRects(ROBOT_LEGS[step],16,'l'))));}
+}
 function Footer(){return h('footer',{id:'contact',className:'footer'},h('div',{className:'wrap footerin'},h('div',{className:'has-mist'},h(MistField),h('h2',null,h('span',{className:'footer-cta'},h('span',null,'Still Interested? Get in Touch'),h('span',{className:'footer-cta-arrow','aria-hidden':true},h(PixelArrow))))),h('div',{className:'footerlinks'},h('a',{href:'mailto:njogriffen@gmail.com'},'Email ↗'),h('a',{href:'https://scholar.google.com/citations?user=D9W0K2QAAAAJ&hl=en'},'Google Scholar ↗'),h('a',{href:'https://orcid.org/0009-0007-7212-3228'},'ORCID ↗'),h('a',{href:'https://www.linkedin.com/in/ngriffen'},'LinkedIn ↗'))),h('div',{className:'wrap robot-wrap'},h(PixelRobot)));}
 
 /* Render the page's actual decorative background into an offscreen canvas.
