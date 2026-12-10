@@ -113,28 +113,40 @@ void main(){
    vec3 hp=ro+ray*tp;vec2 lp=vec2(dot(hp-cc,cx),dot(hp-cc,cy));float cr=cos(rk),sr=sin(rk);lp=vec2(cr*lp.x+sr*lp.y,-sr*lp.x+cr*lp.y);
    vec2 uv=lp/S+.5;
    if(uv.x>0.&&uv.x<1.&&uv.y>0.&&uv.y<1.){
-    vec2 tx=floor(vec2(uv.x,1.-uv.y)*32.);vec4 s=texture2D(spr,(tx+.5)/32.);
+    vec2 tx=floor(vec2(uv.x,1.-uv.y)*64.);vec4 s=texture2D(spr,(tx+.5)/64.);
     if(s.a>.5){
-     bool screen=tx.x>=7.&&tx.x<=24.&&tx.y>=6.&&tx.y<=16.;
-     bool cursor=tx.x>=15.&&tx.x<=16.&&tx.y==12.&&fract(time*.9)<.55;
-     vec3 c=s.rgb;if(cursor)c=vec3(.93,.92,1.);
+     bool screen=tx.x>=14.&&tx.x<=49.&&tx.y>=12.&&tx.y<=33.;
+     vec3 c=s.rgb;
+     if(screen){c*=mod(tx.y,2.)<1.?1.:.82;c*=.93+.07*step(.5,fract(time*7.3));float roll=fract(time*.18);c*=1.-.25*smoothstep(.08,0.,abs((tx.y-12.)/22.-roll));}
      float lit=.62+.38*clamp(1.-uv.y*.8+lp.x*.15,0.,1.);
      float wet=smoothstep(.07,0.,hp.y-height(hp.xz));
-     col=screen?c*(1.15+.1*sin(time*3.+tx.y*1.7)):c*lit*mix(1.,.6,wet);
+     col=screen?c*.92:c*lit*mix(1.,.6,wet);
     }
    }
   }
  }
  float vign=1.-.22*dot(q*.55,q*.55);col*=vign;gl_FragColor=vec4(pow(max(col,0.),vec3(.85)),1.);
 }`;
-/* 32x32 pixel-art retro computer used as the floating object in the ocean. */
-function makeComputerSprite(){const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d');const R=(x,y,w,hh,col)=>{g.fillStyle=col;g.fillRect(x,y,w,hh);};
+/* 64x64 pixel-art retro computer used as the floating object in the ocean. The case is drawn in
+   2x2 blocks (chunky pixels); the screen shows a "NO SIGNAL" color-bar test card at full resolution. */
+function makeComputerSprite(){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');
+ const R=(x,y,w,hh,col)=>{g.fillStyle=col;g.fillRect(x,y,w,hh);},R2=(x,y,w,hh,col)=>R(x*2,y*2,w*2,hh*2,col);
  const O='#141418',B='#d9cfb4',D='#b3a789',L='#ece4cc';
- R(3,2,26,22,O);R(4,3,24,20,B);R(4,3,24,1,L);R(4,3,1,19,L);R(26,4,2,19,D);R(5,21,23,2,D);
- R(6,5,20,13,O);R(7,6,18,11,'#120f2e');R(22,7,2,1,'#3a3470');R(23,8,1,1,'#3a3470');
- R(8,8,9,1,'#a5a0ff');R(8,10,12,1,'#a5a0ff');R(8,12,6,1,'#a5a0ff');R(8,14,10,1,'#6d66e8');
- R(16,19,8,1,O);R(7,19,2,1,'#4cc35a');
- R(12,24,8,2,O);R(13,24,6,2,D);R(7,26,18,4,O);R(8,26,16,2,B);R(8,28,16,1,D);
+ R2(3,2,26,22,O);R2(4,3,24,20,B);R2(4,3,24,1,L);R2(4,3,1,19,L);R2(26,4,2,19,D);R2(5,21,23,2,D);
+ R2(6,5,20,13,O);R2(16,19,8,1,O);R2(7,19,2,1,'#4cc35a');
+ R2(12,24,8,2,O);R2(13,24,6,2,D);R2(7,26,18,4,O);R2(8,26,16,2,B);R2(8,28,16,1,D);
+ // Screen: x 14-49, y 12-33 (36 x 22)
+ const X0=14,Y0=12,bars=['#e6e6e6','#ffff00','#4fd6d6','#3cff1a','#ff00f0','#e8001c','#0010ff'],bw=[5,5,5,5,5,5,6];
+ let x=X0;bars.forEach((col,i)=>{R(x,Y0,bw[i],16,col);x+=bw[i];});
+ x=X0;[['#5cffff',5],['#173b73',5],['#000000',15],['#86ff66',6],['#000000',5]].forEach(([col,w])=>{R(x,Y0+16,w,3,col);x+=w;});
+ x=X0;[['#1c1c1c',5],['#000000',5],['#d9d9d9',10],['#000000',6]].forEach(([col,w])=>{R(x,Y0+19,w,3,col);x+=w;});
+ for(let i=0;i<10;i++)R(x+i,Y0+19,1,3,`rgb(${240-i*16},${240-i*16},${240-i*16})`);
+ // Dark translucent band with NO SIGNAL lettering (3x5 / 4x5 pixel font)
+ const band=g.getImageData(X0,Y0+5,36,7);for(let i=0;i<band.data.length;i+=4){band.data[i]*=.38;band.data[i+1]*=.38;band.data[i+2]*=.38;}g.putImageData(band,X0,Y0+5);
+ const F={N:['X..X','XX.X','X.XX','X..X','X..X'],O:['XXX','X.X','X.X','X.X','XXX'],S:['XXX','X..','XXX','..X','XXX'],I:['XXX','.X.','.X.','.X.','XXX'],G:['XXX','X..','X.X','X.X','XXX'],A:['.X.','X.X','XXX','X.X','X.X'],L:['X..','X..','X..','X..','XXX'],' ':['.','.','.','.','.']};
+ const word='NO SIGNAL';let tw=0;[...word].forEach((ch,i)=>{tw+=F[ch][0].length+(i<word.length-1?1:0);});
+ let tx=X0+Math.floor((36-tw)/2);g.fillStyle='#f4f4f5';
+ [...word].forEach(ch=>{F[ch].forEach((row,ry)=>[...row].forEach((v,rx)=>{if(v==='X')g.fillRect(tx+rx,Y0+6+ry,1,1);}));tx+=F[ch][0].length+1;});
  return c;}
 class Waves extends React.Component{
  constructor(p){super(p);this.frame=0;this.clock=0;this.seed=Math.random()*1000;this.lastFrame=null;this.last=null;this.ripples=[];this.draw=this.draw.bind(this);this.move=this.move.bind(this);this.visibility=this.visibility.bind(this);}
@@ -153,16 +165,16 @@ class Waves extends React.Component{
  const c=this.ctx,t=this.clock/1000,ww=Math.min(W,280),hh=Math.max(1,Math.round(ww*H/W));if(!this.low){this.low=document.createElement('canvas');this.lctx=this.low.getContext('2d');}if(this.low.width!==ww||this.low.height!==hh){this.low.width=ww;this.low.height=hh;this.pixels=this.lctx.createImageData(ww,hh);}const data=this.pixels.data;
  const waveList=this.ocean.waves;
  const norm=(x,y,z)=>{let l=Math.hypot(x,y,z);return [x/l,y/l,z/l]};const sky=y=>{let m=Math.pow(Math.max(0,y),.43);return [.29-.247*m,.32-.268*m,.41-.32*m]};const sun=norm(-.25,.25,.935),now=performance.now();
- const [bx,by,bz,br]=this.ocean.ball,GRc=br*6,gyc=by+GRc*.1,gzc=bz;if(!this.sprPx)this.sprPx=makeComputerSprite().getContext('2d').getImageData(0,0,32,32).data;const spr=this.sprPx;
+ const [bx,by,bz,br]=this.ocean.ball,GRc=br*6,gyc=by+GRc*.1,gzc=bz;if(!this.sprPx)this.sprPx=makeComputerSprite().getContext('2d').getImageData(0,0,64,64).data;const spr=this.sprPx;
  for(let y=0;y<hh;y++)for(let x=0;x<ww;x++){
  let u=(x+.5)/ww,v=1-(y+.5)/hh,qx=(2*u-1)*W/H,qy=2*v-1;for(const r of this.ripples){let age=(now-r.time)/3900,dx=(u-r.x)*W/H,dy=v-r.y,d=Math.hypot(dx,dy),q=(d-(.01+.28*age))/.053;if(d>.001&&Math.abs(q)<2){let a=.012*Math.sin(q*4)*Math.exp(-q*q*1.6)*Math.min(1,age/.16)*Math.pow(1-age,1.5);qx+=dx/d*a;qy+=dy/d*a;}}
  const [rx,ry,rz]=norm(qx*.68,qy*.68-.30,1);let rgb=sky(ry),waterDist=Infinity;
  if(ry<-.006){let dist=2.65/-ry;for(let i=0;i<3;i++){let px=rx*dist,pz=rz*dist,ht=0;for(let j=0;j<4;j++){let [kx,kz,a,ph]=waveList[j];ht+=a*Math.sin(kx*px+kz*pz+ph);}dist=.45*dist+.55*(2.65-ht)/-ry;}waterDist=dist;let px=rx*dist,pz=rz*dist,sx=0,sz=0,detail=Math.max(0,Math.min(1,(75-dist)/59));for(let j=0;j<8;j++){let [kx,kz,a,ph]=waveList[j],d=a*Math.cos(kx*px+kz*pz+ph)*(j<4?1:detail);sx+=kx*d;sz+=kz*d;}const [nx,ny,nz]=norm(-sx,1,-sz);let dot=nx*rx+ny*ry+nz*rz,f=.035+.965*Math.pow(1-Math.max(0,-dot),4.5),vx=rx-2*dot*nx,vy=ry-2*dot*ny,vz=rz-2*dot*nz,sp=Math.max(0,vx*sun[0]+vy*sun[1]+vz*sun[2]),shine=Math.pow(sp,70)*.56,broad=Math.pow(sp,12)*.35,ref=sky(vy),shade=.55+.45*(-.4*nx+.7*ny+.5*nz),fog=1-Math.exp(-dist*.010);let mix=Math.max(0,Math.min(1,(-ry-.006)/.020));for(let i=0;i<3;i++){let base=[.035,.058,.115][i]*shade*(1-f)+ref[i]*f+[.54,.55,.68][i]*shine+[.16,.18,.27][i]*broad;base=base*(1-fog)+[.29,.32,.41][i]*fog;rgb[i]=rgb[i]*(1-mix)+base*mix;}}
- if(rz>0){const gt=gzc/rz;if(gt>0&&gt<waterDist){const lx=rx*gt-bx,ly=2.65+ry*gt-gyc,u=lx/GRc+.5,v=.5-ly/GRc;if(u>0&&u<1&&v>0&&v<1){const tx=Math.floor(u*32),ty=Math.floor(v*32),k=(ty*32+tx)*4;if(spr[k+3]>127){const screen=tx>=7&&tx<=24&&ty>=6&&ty<=16,f=screen?1.1:.62+.38*Math.max(0,1-v*.8);rgb=[spr[k]/255*f,spr[k+1]/255*f,spr[k+2]/255*f];}}}}
+ if(rz>0){const gt=gzc/rz;if(gt>0&&gt<waterDist){const lx=rx*gt-bx,ly=2.65+ry*gt-gyc,u=lx/GRc+.5,v=.5-ly/GRc;if(u>0&&u<1&&v>0&&v<1){const tx=Math.floor(u*64),ty=Math.floor(v*64),k=(ty*64+tx)*4;if(spr[k+3]>127){const screen=tx>=14&&tx<=49&&ty>=12&&ty<=33,f=screen?(ty%2?.8:.95):.62+.38*Math.max(0,1-v*.8);rgb=[spr[k]/255*f,spr[k+1]/255*f,spr[k+2]/255*f];}}}}
  const vign=1-.22*(qx*qx+qy*qy)*.55*.55,k=(y*ww+x)*4;for(let i=0;i<3;i++)data[k+i]=255*Math.pow(Math.max(0,rgb[i]*vign),.85);data[k+3]=255;}
  this.lctx.putImageData(this.pixels,0,0);c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';c.drawImage(this.low,0,0,W,H);
  }
- render(){return h('div',{className:'signal ocean',onPointerMove:this.move},h('canvas',{className:'ocean-art',role:'img','aria-label':'Gently rolling animated ocean at twilight with a pixel-art computer floating on the surface',ref:e=>{if(e&&!this.ctx)this.canvas=e;}}),h('canvas',{className:'ocean-art',role:'img','aria-label':'Gently rolling animated ocean with a pixel-art computer floating on the surface (Canvas fallback)',style:{display:'none'},ref:e=>{if(e)this.fallback=e;}}));}
+ render(){return h('div',{className:'signal ocean',onPointerMove:this.move},h('canvas',{className:'ocean-art',role:'img','aria-label':'Gently rolling animated ocean at twilight with a pixel-art computer showing a no-signal test card floating on the surface',ref:e=>{if(e&&!this.ctx)this.canvas=e;}}),h('canvas',{className:'ocean-art',role:'img','aria-label':'Gently rolling animated ocean with a pixel-art computer showing a no-signal test card floating on the surface (Canvas fallback)',style:{display:'none'},ref:e=>{if(e)this.fallback=e;}}));}
 }
 class Hero extends React.Component{
  constructor(p){super(p);this.state={paused:typeof matchMedia!=='undefined'&&matchMedia('(prefers-reduced-motion: reduce)').matches};}
