@@ -246,41 +246,44 @@ precision highp float;
 #else
 precision mediump float;
 #endif
-uniform vec2 res;uniform float t;uniform vec2 m;
+uniform vec2 res;uniform float t;uniform vec2 m;uniform float s;uniform float fr;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);vec2 u=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),u.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),u.x),u.y);}
 float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*noise(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return v;}
-void main(){vec2 uv=gl_FragCoord.xy/res.y;vec2 p=uv*1.5+(m-.5)*.18;
- vec2 q=vec2(fbm(p+vec2(0.,t*.025)),fbm(p+vec2(5.2,1.3)-t*.02));
- vec2 r=vec2(fbm(p+3.*q+vec2(1.7,9.2)+t*.04),fbm(p+3.*q+vec2(8.3,2.8)-t*.035));
- float f=fbm(p+2.4*r);float mist=smoothstep(.3,.85,f);float haze=smoothstep(.2,.9,fbm(uv*.7+vec2(t*.012,-t*.008)));
+void main(){vec2 uv=gl_FragCoord.xy/res.y;float T=t*mix(1.,1.8,fr);vec2 p=uv*mix(1.5,2.3,fr)+(m-.5)*mix(.18,.3,fr)+vec2(fr*3.7,s*mix(.3,.75,fr));
+ vec2 q=vec2(fbm(p+vec2(0.,T*.025)),fbm(p+vec2(5.2,1.3)-T*.02));
+ vec2 r=vec2(fbm(p+3.*q+vec2(1.7,9.2)+T*.04),fbm(p+3.*q+vec2(8.3,2.8)-T*.035));
+ float f=fbm(p+2.4*r);
+ if(fr>.5){float w=smoothstep(.5,.92,f);vec3 c=mix(vec3(.42,.4,.78),vec3(.88,.87,1.),clamp(r.y,0.,1.))*w*w*.6;gl_FragColor=vec4(c,1.);return;}
+float mist=smoothstep(.3,.85,f);float haze=smoothstep(.2,.9,fbm(uv*.7+vec2(T*.012,-T*.008)));
  vec3 col=vec3(.035,.035,.043)+mix(vec3(.263,.22,.79),vec3(.647,.627,1.),clamp(r.x*1.2-.1,0.,1.))*(mist*.4+haze*.1)+vec3(.55,.55,.62)*mist*mist*.06;
  vec2 c=gl_FragCoord.xy/res-.5;col*=1.-.35*dot(c*vec2(1.2,1.),c*vec2(1.2,1.));
  gl_FragColor=vec4(col,1.);}`;
 class MistBackground extends React.Component{
- constructor(p){super(p);this.frame=0;this.paused=false;this.mouse=[.5,.5];this.target=[.5,.5];this.last=0;this.clock=0;for(const n of ['draw','move','motion','visibility','resize'])this[n]=this[n].bind(this);}
+ constructor(p){super(p);this.frame=0;this.paused=false;this.mouse=[.5,.5];this.target=[.5,.5];this.last=0;this.clock=0;for(const n of ['draw','move','motion','visibility','resize','onScroll'])this[n]=this[n].bind(this);}
+ onScroll(){this.scrollT=scrollY/innerHeight;if(this.still())this.kick();}
  componentDidMount(){this.reduce=matchMedia('(prefers-reduced-motion: reduce)');
   try{const gl=this.canvas.getContext('webgl',{alpha:false,antialias:false,powerPreference:'low-power'});if(!gl)throw Error('no webgl');
    const sh=(type,src)=>{const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;};
    const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,oceanVertex));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,mistFragment));gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw Error('link');gl.useProgram(pr);
    const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);const a=gl.getAttribLocation(pr,'a');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
-   this.gl=gl;this.loc={res:gl.getUniformLocation(pr,'res'),t:gl.getUniformLocation(pr,'t'),m:gl.getUniformLocation(pr,'m')};
-  }catch(e){this.gl=null;this.canvas.classList.add('mist-fallback');return;}
-  window.addEventListener('pointermove',this.move,{passive:true});window.addEventListener('resize',this.resize);window.addEventListener('ng-motion',this.motion);document.addEventListener('visibilitychange',this.visibility);
+   this.gl=gl;this.loc={res:gl.getUniformLocation(pr,'res'),t:gl.getUniformLocation(pr,'t'),m:gl.getUniformLocation(pr,'m'),s:gl.getUniformLocation(pr,'s'),fr:gl.getUniformLocation(pr,'fr')};this.scroll=scrollY/innerHeight;this.scrollT=this.scroll;
+  }catch(e){this.gl=null;if(!this.props.front)this.canvas.classList.add('mist-fallback');else this.canvas.style.display='none';return;}
+  window.addEventListener('pointermove',this.move,{passive:true});window.addEventListener('scroll',this.onScroll,{passive:true});window.addEventListener('resize',this.resize);window.addEventListener('ng-motion',this.motion);document.addEventListener('visibilitychange',this.visibility);
   this.resize();}
- componentWillUnmount(){cancelAnimationFrame(this.frame);window.removeEventListener('pointermove',this.move);window.removeEventListener('resize',this.resize);window.removeEventListener('ng-motion',this.motion);document.removeEventListener('visibilitychange',this.visibility);}
+ componentWillUnmount(){cancelAnimationFrame(this.frame);window.removeEventListener('scroll',this.onScroll);window.removeEventListener('pointermove',this.move);window.removeEventListener('resize',this.resize);window.removeEventListener('ng-motion',this.motion);document.removeEventListener('visibilitychange',this.visibility);}
  still(){return this.paused||this.reduce.matches||document.hidden;}
- resize(){const s=.45,W=Math.max(1,Math.round(innerWidth*s)),H=Math.max(1,Math.round(innerHeight*s));this.canvas.width=W;this.canvas.height=H;this.kick();}
+ resize(){const s=this.props.front?.35:.45,W=Math.max(1,Math.round(innerWidth*s)),H=Math.max(1,Math.round(innerHeight*s));this.canvas.width=W;this.canvas.height=H;this.kick();}
  move(e){this.target=[e.clientX/innerWidth,1-e.clientY/innerHeight];}
  motion(e){this.paused=e.detail;this.kick();}
  visibility(){this.last=0;this.kick();}
  kick(){cancelAnimationFrame(this.frame);this.frame=requestAnimationFrame(this.draw);}
  draw(now){this.frame=0;if(!this.gl)return;const still=this.still();
   if(!still&&this.last){const dt=now-this.last;if(dt<33){this.frame=requestAnimationFrame(this.draw);return;}this.clock+=Math.min(100,dt);}
-  this.last=still?0:now;this.mouse=this.mouse.map((v,i)=>v+(this.target[i]-v)*.04);
-  const gl=this.gl;gl.viewport(0,0,this.canvas.width,this.canvas.height);gl.uniform2f(this.loc.res,this.canvas.width,this.canvas.height);gl.uniform1f(this.loc.t,this.clock/1000+20);gl.uniform2f(this.loc.m,this.mouse[0],this.mouse[1]);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+  this.last=still?0:now;this.mouse=this.mouse.map((v,i)=>v+(this.target[i]-v)*.04);this.scroll+=(this.scrollT-this.scroll)*(still?1:.08);
+  const gl=this.gl;gl.viewport(0,0,this.canvas.width,this.canvas.height);gl.uniform2f(this.loc.res,this.canvas.width,this.canvas.height);gl.uniform1f(this.loc.t,this.clock/1000+20);gl.uniform2f(this.loc.m,this.mouse[0],this.mouse[1]);gl.uniform1f(this.loc.s,this.scroll);gl.uniform1f(this.loc.fr,this.props.front?1:0);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
   if(!still)this.frame=requestAnimationFrame(this.draw);}
- render(){return h('canvas',{className:'mist-bg','aria-hidden':true,ref:e=>this.canvas=e});}
+ render(){return h('canvas',{className:this.props.front?'mist-front':'mist-bg','aria-hidden':true,ref:e=>this.canvas=e});}
 }
-class App extends React.Component{componentDidMount(){if(!('IntersectionObserver' in window)||matchMedia('(prefers-reduced-motion: reduce)').matches)return;const observer=new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in-view');observer.unobserve(e.target);}}),{threshold:.12});this.observer=observer;document.querySelectorAll('.section-top,.project,.about-roles').forEach(el=>{el.classList.add('reveal');observer.observe(el);});}componentWillUnmount(){if(this.observer)this.observer.disconnect();}render(){return h("div",{id:"site"},h(MistBackground),h('a',{className:'skip',href:'#main'},'Skip to content'),h(Header),h('main',{id:'main'},h(Hero),h(Story),h(About),h(Research)),h(Footer),h(CursorRipples));}}
+class App extends React.Component{componentDidMount(){if(!('IntersectionObserver' in window)||matchMedia('(prefers-reduced-motion: reduce)').matches)return;const observer=new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in-view');observer.unobserve(e.target);}}),{threshold:.12});this.observer=observer;document.querySelectorAll('.section-top,.project,.about-roles').forEach(el=>{el.classList.add('reveal');observer.observe(el);});}componentWillUnmount(){if(this.observer)this.observer.disconnect();}render(){return h("div",{id:"site"},h(MistBackground),h('a',{className:'skip',href:'#main'},'Skip to content'),h(Header),h('main',{id:'main'},h(Hero),h(Story),h(About),h(Research)),h(Footer),h(CursorRipples),h(MistBackground,{front:true}));}}
 const root=document.getElementById('root');if(ReactDOM.createRoot)ReactDOM.createRoot(root).render(h(App));else ReactDOM.render(h(App),root);
