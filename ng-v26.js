@@ -50,6 +50,12 @@ class MistField extends React.Component{
   if(!still)this.frame=requestAnimationFrame(this.draw);}
  render(){return h('div',{className:'mist-field'+(this.props.className?' '+this.props.className:''),'aria-hidden':true,ref:e=>this.wrap=e},h('canvas',{className:'mist-field__canvas',ref:e=>this.canvas=e}));}
 }
+/* Pixel-art up-right arrow for outbound links. */
+const PIXEL_ARROW_NE=['..XXXXX','....XXX','...XXXX','..XXX.X','.XXX...','XXX....','.X.....'];
+function PixelArrowNE({className}){const cells=[];PIXEL_ARROW_NE.forEach((row,y)=>[...row].forEach((c,x)=>{if(c==='X')cells.push([x,y]);}));
+ return h('svg',{className:'pixel-arrow pixel-arrow-ne'+(className?' '+className:''),viewBox:'0 0 8 8',shapeRendering:'crispEdges','aria-hidden':true,focusable:'false'},
+  cells.map(([x,y])=>h('rect',{key:'s'+x+'-'+y,x:x+1,y:y+1,width:1,height:1,fill:'#2b2483'})),
+  cells.map(([x,y])=>h('rect',{key:'f'+x+'-'+y,x,y,width:1,height:1,fill:'currentColor'})));}
 /* Pixel-art down arrow (crisp at any size), with an indigo offset shadow. */
 const PIXEL_ARROW=['..XXX..','..XXX..','..XXX..','XXXXXXX','.XXXXX.','..XXX..','...X...'];
 function PixelArrow({className}){const cells=[];PIXEL_ARROW.forEach((row,y)=>[...row].forEach((c,x)=>{if(c==='X')cells.push([x,y]);}));
@@ -103,27 +109,47 @@ void main(){
   col=mix(col,vec3(.29,.32,.41),1.-exp(-dist*.010));
   col=mix(col,sky(ray),1.-smoothstep(.006,.026,-ray.y));
  }
- // Pixel-art computer floating in the water: a flat sprite facing the camera, rocking and bobbing.
+ // Pixel-art CRT computer floating in the water: ray-traced boxes (bezel, tapered back, stand, base).
+ // It rocks and bobs, and every so often turns to show its back from an angle.
  float S=ball.w*6.;vec3 cc=vec3(ball.x,ball.y+S*.1,ball.z);vec3 ro=vec3(0.,2.65,0.);
- vec3 cn=normalize(vec3(-ball.x*.35,0.,-1.));vec3 cx=normalize(cross(cn,vec3(0.,1.,0.)));vec3 cy=cross(cx,cn);
- float rk=sin(time*.7)*.06+sin(time*1.3)*.025;float dn=dot(ray,cn);
- if(abs(dn)>.0001){
-  float tp=dot(cc-ro,cn)/dn;
-  if(tp>0.&&tp<waterDist){
-   vec3 hp=ro+ray*tp;vec2 lp=vec2(dot(hp-cc,cx),dot(hp-cc,cy));float cr=cos(rk),sr=sin(rk);lp=vec2(cr*lp.x+sr*lp.y,-sr*lp.x+cr*lp.y);
-   vec2 uv=lp/S+.5;
-   if(uv.x>0.&&uv.x<1.&&uv.y>0.&&uv.y<1.){
-    vec2 tx=floor(vec2(uv.x,1.-uv.y)*64.);vec4 s=texture2D(spr,(tx+.5)/64.);
-    if(s.a>.5){
-     bool screen=tx.x>=14.&&tx.x<=49.&&tx.y>=12.&&tx.y<=33.;
-     vec3 c=s.rgb;
-     if(screen){c*=mod(tx.y,2.)<1.?1.:.82;c*=.93+.07*step(.5,fract(time*7.3));float roll=fract(time*.18);c*=1.-.25*smoothstep(.08,0.,abs((tx.y-12.)/22.-roll));}
-     float lit=.62+.38*clamp(1.-uv.y*.8+lp.x*.15,0.,1.);
-     float wet=smoothstep(.07,0.,hp.y-height(hp.xz));
-     col=screen?c*.92:c*lit*mix(1.,.6,wet);
-    }
-   }
+ float cyc=mod(time,16.);float turn=smoothstep(8.,10.5,cyc)-smoothstep(13.,15.5,cyc);float sgn=mod(floor(time/16.),2.)<1.?1.:-1.;
+ float yaw=sin(time*.5)*.12+sgn*turn*2.45;
+ vec3 cn0=normalize(vec3(-ball.x*.35,0.,-1.));vec3 cx0=normalize(cross(cn0,vec3(0.,1.,0.)));
+ vec3 cn=normalize(cos(yaw)*cn0+sin(yaw)*cx0);vec3 cx=normalize(cross(cn,vec3(0.,1.,0.)));vec3 cy=cross(cx,cn);
+ float rk=sin(time*.7)*.06+sin(time*1.3)*.025;float cr=cos(rk),sr=sin(rk);
+ vec3 o=vec3(dot(ro-cc,cx),dot(ro-cc,cy),dot(ro-cc,cn))/S;vec3 d=vec3(dot(ray,cx),dot(ray,cy),dot(ray,cn));
+ o.xy=vec2(cr*o.x+sr*o.y,-sr*o.x+cr*o.y);d.xy=vec2(cr*d.x+sr*d.y,-sr*d.x+cr*d.y);
+ d=sign(d)*max(abs(d),vec3(1e-5));
+ float tb=1e9;vec3 bn=vec3(0.),bmn=vec3(0.),bmx=vec3(0.);float bid=-1.;
+ for(int i=0;i<4;i++){
+  vec3 mn,mx;
+  if(i==0){mn=vec3(-.406,-.25,-.10);mx=vec3(.406,.4375,0.);}
+  else if(i==1){mn=vec3(-.30,-.16,-.40);mx=vec3(.30,.38,-.10);}
+  else if(i==2){mn=vec3(-.125,-.3125,-.22);mx=vec3(.125,-.25,-.06);}
+  else{mn=vec3(-.28,-.4375,-.34);mx=vec3(.28,-.3125,.02);}
+  vec3 t0=(mn-o)/d,t1=(mx-o)/d,a=min(t0,t1),b=max(t0,t1);
+  float tn=max(max(a.x,a.y),a.z),tf=min(min(b.x,b.y),b.z);
+  if(tn<tf&&tn>0.&&tn<tb){tb=tn;bid=float(i);bmn=mn;bmx=mx;
+   bn=tn==a.x?vec3(-sign(d.x),0.,0.):tn==a.y?vec3(0.,-sign(d.y),0.):vec3(0.,0.,-sign(d.z));}
+ }
+ if(bid>-.5&&tb*S<waterDist){
+  vec3 hp=ro+ray*tb*S;vec3 p=o+d*tb;
+  vec3 B=vec3(.851,.812,.706),Dk=vec3(.702,.655,.537),O=vec3(.078,.078,.094);
+  vec3 c=bid==1.?Dk:B;bool screen=false;bool front=bn.z>.5&&(bid==0.||bid==3.);
+  if(front){vec2 tx=clamp(floor(vec2((p.x+.5)*64.,(.5-p.y)*64.)),0.,63.);vec4 s=texture2D(spr,(tx+.5)/64.);
+   if(s.a>.5)c=s.rgb;
+   screen=bid==0.&&tx.x>=14.&&tx.x<=49.&&tx.y>=12.&&tx.y<=33.;
+   if(screen){c*=mod(tx.y,2.)<1.?1.:.82;c*=.93+.07*step(.5,fract(time*7.3));float roll=fract(time*.18);c*=1.-.25*smoothstep(.08,0.,abs((tx.y-12.)/22.-roll));}
+  }else{
+   vec3 g=floor(p*64.)/64.;vec3 e3=min(p-bmn,bmx-p)+abs(bn)*9.;float e=min(min(e3.x,e3.y),e3.z);
+   if(bid==1.&&bn.z<-.5&&abs(g.x)<.2&&g.y>-.08&&g.y<.3&&mod(floor(p.y*64.),4.)<1.5)c=O*1.6;
+   if(bid==1.&&bn.y>.5&&abs(g.z+.25)<.11&&mod(floor(p.x*64.),4.)<1.5)c=O*1.6;
+   if(bid==0.&&bn.z<-.5&&g.y>.30&&g.y<.36&&abs(g.x)<.05)c=vec3(.3,.76,.35);
+   if(e<1.6/64.)c=O;
   }
+  vec3 nw=bn.x*cx+bn.y*cy+bn.z*cn;float shade=.48+.55*max(dot(nw,normalize(vec3(-.4,.8,-.6))),0.);
+  float wet=smoothstep(.07,0.,hp.y-height(hp.xz));
+  col=screen?c*.92:c*shade*mix(1.,.6,wet);
  }
  float vign=1.-.22*dot(q*.55,q*.55);col*=vign;gl_FragColor=vec4(pow(max(col,0.),vec3(.85)),1.);
 }`;
@@ -343,7 +369,7 @@ class PixelRobot extends React.Component{
      look?null:h('g',{className:'robot-beam'},ROBOT_BEAM.map(([bx,by,o])=>h('rect',{key:'v'+bx+'-'+by,x:bx,y:by,width:1,height:1,fill:'#cfcaff',opacity:o}))),
      robotRects(look?ROBOT_HEAD_FRONT:ROBOT_HEAD_SIDE,0,'h'),brk?h('g',{className:'robot-cig'},robotRects([ROBOT_SMOKE_ROW],6,'c'),[0,1,2].map(i=>h('rect',{key:'p'+i,className:'robot-puff robot-puff-'+i,x:18,y:5,width:1+(i===1?1:0),height:1+(i===1?1:0),fill:'#c9c9d4'}))):null,robotRects(ROBOT_BODY,8,'b'),robotRects(ROBOT_LEGS[step],17,'l'))));}
 }
-function Footer(){return h('footer',{id:'contact',className:'footer'},h('div',{className:'wrap footerin'},h('div',{className:'has-mist'},h(MistField),h('h2',null,h('span',{className:'footer-cta'},h('span',null,'Still Interested? Get in Touch'),h('span',{className:'footer-cta-arrow','aria-hidden':true},h(PixelArrow))))),h('div',{className:'footerlinks'},h('a',{href:'mailto:njogriffen@gmail.com'},'Email ↗'),h('a',{href:'https://scholar.google.com/citations?user=D9W0K2QAAAAJ&hl=en'},'Google Scholar ↗'),h('a',{href:'https://orcid.org/0009-0007-7212-3228'},'ORCID ↗'))),h('div',{className:'robot-wrap'},h(PixelRobot)));}
+function Footer(){return h('footer',{id:'contact',className:'footer'},h('div',{className:'wrap footerin'},h('div',{className:'has-mist'},h(MistField),h('h2',null,h('span',{className:'footer-cta'},h('span',null,'Still Interested? Get in Touch'),h('span',{className:'footer-cta-arrow','aria-hidden':true},h(PixelArrow))))),h('div',{className:'footerlinks'},h('a',{href:'mailto:njogriffen@gmail.com'},'Email ',h(PixelArrowNE,{className:'link-arrow'})),h('a',{href:'https://scholar.google.com/citations?user=D9W0K2QAAAAJ&hl=en'},'Google Scholar ',h(PixelArrowNE,{className:'link-arrow'})),h('a',{href:'https://orcid.org/0009-0007-7212-3228'},'ORCID ',h(PixelArrowNE,{className:'link-arrow'})))),h('div',{className:'robot-wrap'},h(PixelRobot)));}
 
 /* Render the page's actual decorative background into an offscreen canvas.
    Pointer waves refract its pixels; all foreground HTML remains sharp and accessible. */
