@@ -39,9 +39,9 @@ body{background:#09090b}
 .brand-face{height:36px;line-height:36px}
 .brand-initials{width:36px;justify-content:center}
 .brand-expand:hover .brand-reel,.brand-expand:focus-visible .brand-reel{transform:translateY(-36px)}
-.brand-reel,.brand-full{width:250px}
-.brand-expand:hover .brand-window,.brand-expand:focus-visible .brand-window{width:252px!important}
-@media (min-width:760px){.brand-slot{flex:0 0 252px!important;width:252px!important}}
+.brand-reel,.brand-full{width:310px}
+.brand-expand:hover .brand-window,.brand-expand:focus-visible .brand-window{width:312px!important}
+@media (min-width:760px){.brand-slot{flex:0 0 312px!important;width:312px!important}}
 
 /* Mist fields behind titles: reveal on scroll (fade, rise, settle) */
 .has-mist{position:relative;isolation:isolate}
@@ -52,3 +52,12 @@ body{background:#09090b}
 .mist-center .mist-field.is-in{transform:translate(-50%,-50%) scale(1)}
 .mist-field__canvas{width:100%;height:100%;display:block}
 @media (prefers-reduced-motion:reduce){.mist-field{transition:none;opacity:1;transform:translate(0,-50%)}.mist-center .mist-field{transform:translate(-50%,-50%)}}
+
+/* Pixel down arrows: footer call to action and hero scroll cue */
+.pixel-arrow{display:inline-block;width:1em;height:1em;color:#a5a0ff;vertical-align:middle}
+.footer-cta-arrow{display:inline-flex;align-items:center;font-size:clamp(20px,2.8vw,38px);transform:none!important}
+.footer-cta-arrow .pixel-arrow{width:.9em;height:.9em}
+.scroll-cue .scroll-arrow{width:16px;height:16px}
+@media (hover:hover) and (prefers-reduced-motion:no-preference){
+ .footer-cta:hover .pixel-arrow,.scroll-cue:hover .pixel-arrow{animation:px-bob .6s steps(2,end) infinite}}
+@keyframes px-bob{50%{transform:translateY(12.5%)}}
