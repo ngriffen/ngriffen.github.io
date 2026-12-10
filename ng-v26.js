@@ -283,7 +283,7 @@ const ROBOT_BEAM=(()=>{const cells=[];for(let k=1;k<=14;k++){const half=Math.flo
 function robotRects(rows,dy,keyp){const out=[];rows.forEach((row,y)=>[...row].forEach((c,x)=>{if(c!=='.')out.push(h('rect',{key:keyp+x+'-'+(y+dy),x,y:y+dy,width:1,height:1,fill:ROBOT_COLORS[c],className:c==='R'?'robot-rec':c==='r'?'robot-light':c==='h'?'robot-glint':undefined}));}));return out;}
 class PixelRobot extends React.Component{
  constructor(p){super(p);this.state={x:0,dir:1,step:0,look:false};this.timer=0;this.lookUntil=0;this.nextLook=performance.now()+5000+Math.random()*5000;this.hover=false;this.tick=this.tick.bind(this);}
- componentDidMount(){this.reduce=matchMedia('(prefers-reduced-motion: reduce)');this.timer=setInterval(this.tick,120);}
+ componentDidMount(){this.reduce=matchMedia('(prefers-reduced-motion: reduce)');this.timer=setInterval(this.tick,140);}
  componentWillUnmount(){clearInterval(this.timer);}
  tick(){if(document.hidden||!this.track)return;const now=performance.now(),max=Math.max(0,this.track.clientWidth-64);
   let {x,dir,step,look}=this.state;
@@ -291,7 +291,7 @@ class PixelRobot extends React.Component{
   if(this.reduce.matches){if(look||step!==2)this.setState({look:false,step:2});return;}
   if(look){if(now<this.lookUntil)return;this.nextLook=now+6000+Math.random()*7000;this.setState({look:false});return;}
   if(now>this.nextLook){this.lookUntil=now+2000+Math.random()*800;this.setState({look:true,step:2});return;}
-  x+=dir*3;if(x>=max){x=max;dir=-1;}else if(x<=0){x=0;dir=1;}
+  x+=dir*2;if(x>=max){x=max;dir=-1;}else if(x<=0){x=0;dir=1;}
   this.setState({x,dir,step:step===0?1:0});}
  render(){const {x,dir,step,look}=this.state;
   return h('div',{className:'robot-track','aria-hidden':true,ref:e=>this.track=e},
@@ -301,7 +301,7 @@ class PixelRobot extends React.Component{
      look?null:h('g',{className:'robot-beam'},ROBOT_BEAM.map(([bx,by,o])=>h('rect',{key:'v'+bx+'-'+by,x:bx,y:by,width:1,height:1,fill:'#cfcaff',opacity:o}))),
      robotRects(look?ROBOT_HEAD_FRONT:ROBOT_HEAD_SIDE,0,'h'),robotRects(ROBOT_BODY,8,'b'),robotRects(ROBOT_LEGS[step],17,'l'))));}
 }
-function Footer(){return h('footer',{id:'contact',className:'footer'},h('div',{className:'wrap footerin'},h('div',{className:'has-mist'},h(MistField),h('h2',null,h('span',{className:'footer-cta'},h('span',null,'Still Interested? Get in Touch'),h('span',{className:'footer-cta-arrow','aria-hidden':true},h(PixelArrow))))),h('div',{className:'footerlinks'},h('a',{href:'mailto:njogriffen@gmail.com'},'Email ↗'),h('a',{href:'https://scholar.google.com/citations?user=D9W0K2QAAAAJ&hl=en'},'Google Scholar ↗'),h('a',{href:'https://orcid.org/0009-0007-7212-3228'},'ORCID ↗'),h('a',{href:'https://www.linkedin.com/in/ngriffen'},'LinkedIn ↗'))),h('div',{className:'wrap robot-wrap'},h(PixelRobot)));}
+function Footer(){return h('footer',{id:'contact',className:'footer'},h('div',{className:'wrap footerin'},h('div',{className:'has-mist'},h(MistField),h('h2',null,h('span',{className:'footer-cta'},h('span',null,'Still Interested? Get in Touch'),h('span',{className:'footer-cta-arrow','aria-hidden':true},h(PixelArrow))))),h('div',{className:'footerlinks'},h('a',{href:'mailto:njogriffen@gmail.com'},'Email ↗'),h('a',{href:'https://scholar.google.com/citations?user=D9W0K2QAAAAJ&hl=en'},'Google Scholar ↗'),h('a',{href:'https://orcid.org/0009-0007-7212-3228'},'ORCID ↗'),h('a',{href:'https://www.linkedin.com/in/ngriffen'},'LinkedIn ↗'))),h('div',{className:'robot-wrap'},h(PixelRobot)));}
 
 /* Render the page's actual decorative background into an offscreen canvas.
    Pointer waves refract its pixels; all foreground HTML remains sharp and accessible. */

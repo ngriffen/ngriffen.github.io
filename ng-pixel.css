@@ -63,8 +63,9 @@ body{background:#09090b}
 @keyframes px-bob{50%{transform:translateY(12.5%)}}
 
 /* Pixel camera robot pacing under the footer links (movement driven by JS in steps) */
-.robot-wrap{padding-top:34px;padding-bottom:8px}
-.robot-track{position:relative;height:80px;max-width:345px}
+.robot-wrap{padding:34px 12px 8px}
+.robot-track{position:relative;height:80px}
+.footer{overflow-x:clip}
 .robot{position:absolute;left:0;bottom:0;width:136px;height:80px}
 .robot-sprite{width:100%;height:100%;display:block;overflow:visible;transform-origin:23.5% 50%;filter:drop-shadow(0 4px 0 rgba(9,9,11,.45))}
 .robot-beam{animation:robot-beam .36s steps(1,end) infinite}
