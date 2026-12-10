@@ -289,7 +289,7 @@ class Hero extends React.Component{
  h('div',{className:'wrap'},h('div',{className:'hero-grid'},
  h('div',{className:'hero-copy'},
  h('h1',{'aria-label':'Language, Minds & Machines'},h('span',{className:'headline-line'},'Language,'),h('span',{className:'headline-line'},'Minds &'),h('span',{className:'headline-line tidal-ink'},'Machines')),
- h('p',{className:'hero-intro'},'Exploring how humans and machines make sense of language, through experimental research.')),
+ h('p',{className:'hero-intro'},'Exploring how humans and machines make sense of language through experimental research.')),
  h(Waves,{paused})),
  h('div',{className:'hero-bottom'},h('a',{className:'scroll-cue',href:'#story'},'Scroll to explore ',h(PixelArrow,{className:'scroll-arrow'})),
  h('div',{className:'motion-controls'},h('button',{className:'pause',onClick:()=>this.toggleMotion(),'aria-pressed':paused},paused?'▶ Resume':'Ⅱ Pause')))));}}
