@@ -61,3 +61,23 @@ body{background:#09090b}
 @media (hover:hover) and (prefers-reduced-motion:no-preference){
  .footer-cta:hover .pixel-arrow,.scroll-cue:hover .pixel-arrow{animation:px-bob .6s steps(2,end) infinite}}
 @keyframes px-bob{50%{transform:translateY(12.5%)}}
+
+/* Pixel camera robot pacing under the footer links (movement driven by JS in steps) */
+.robot-wrap{padding:34px 12px 8px}
+.robot-track{position:relative;height:80px}
+.footer{overflow-x:clip}
+.robot{position:absolute;left:0;bottom:0;width:136px;height:80px}
+.robot-sprite{width:100%;height:100%;display:block;overflow:visible;transform-origin:23.5% 50%;filter:drop-shadow(0 4px 0 rgba(9,9,11,.45))}
+.robot-beam{animation:robot-beam .36s steps(1,end) infinite}
+.robot-rec{animation:robot-rec 1s steps(1,end) infinite}
+.robot-light{animation:robot-blink 1.4s steps(1,end) infinite}
+.robot.is-looking .robot-light{animation:none;fill:#ff4757}
+.robot.is-looking .robot-glint{animation:robot-flash .9s steps(1,end) 1}
+.robot.is-looking .robot-sprite{filter:drop-shadow(0 4px 0 rgba(9,9,11,.45)) drop-shadow(0 0 3px rgba(224,40,58,.5))}
+.robot-rec-tag{position:absolute;left:4px;top:-22px;display:flex;align-items:center;gap:5px;font:700 8px/1 'Silkscreen',var(--mono);letter-spacing:.06em;color:#f4f4f5;background:#141418;padding:4px 5px 3px;box-shadow:2px 2px 0 #2b2483}
+.robot-rec-tag i{width:5px;height:5px;background:#e0283a;animation:robot-rec 1s steps(1,end) infinite}
+@keyframes robot-beam{0%{opacity:1}50%{opacity:.7}}
+@keyframes robot-rec{0%{opacity:1}50%{opacity:.15}}
+@keyframes robot-blink{0%{fill:#e0283a}60%{fill:#7a1420}}
+@keyframes robot-flash{0%{fill:#ffffff}35%{fill:#a5a0ff}}
+@media (prefers-reduced-motion:reduce){.robot-beam,.robot-rec,.robot-light,.robot-rec-tag i,.robot-glint{animation:none!important}}
