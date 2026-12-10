@@ -97,3 +97,10 @@ body{background:#09090b}
 .footerin>.has-mist{flex-basis:100%}
 .footerin{row-gap:14px}
 @media (max-width:759px){.robot-wrap{padding-top:70px}}
+
+/* More dreams per smoke break: later thoughts pop in quickly; bubble flips to the right near the left edge */
+.robot-think-next{animation:robot-think-in .3s steps(2,end) 0s forwards}
+.robot-think-right{left:58px;transform:scaleX(-1)}
+.robot-wrap{padding-top:76px}
+@media (max-width:759px){.robot-wrap{padding-top:80px}}
+.robot-think-next{animation-duration:.15s}

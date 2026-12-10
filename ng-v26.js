@@ -311,30 +311,32 @@ const THOUGHTS={
  unicorn:['Y........','.YUUP....','.UUUPP...','UUkUUPP..','UUUUUUP..','.UUUUUUP.','....UUUU.','....UUUU.'],
  sandwich:['.TTTTTTT.','TTTTTTTTT','LLLLLLLLL','MMMMMMMMM','CCCCCCCCC','TTTTTTTTT']};
 const THOUGHT_COLORS={R:'#e0283a',O:'#ff8c1a',Y:'#ffd23f',G:'#4cc35a',B:'#4f7bff',U:'#d9d4ff',P:'#ff7eb6',k:'#141418',T:'#e3a857',L:'#5cc04a',M:'#e0283a',C:'#ffd23f'};
-function ThoughtBubble({kind}){const icon=THOUGHTS[kind],ih=icon.length,iw=icon[0].length,W=15,H=11,ox=Math.floor((W-iw)/2),oy=Math.floor((H-1-ih)/2)+1,cells=[];
+function ThoughtBubble({kind,first,right}){const icon=THOUGHTS[kind],ih=icon.length,iw=icon[0].length,W=15,H=11,ox=Math.floor((W-iw)/2),oy=Math.floor((H-1-ih)/2)+1,cells=[];
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const corner=(x===0||x===W-1)&&(y===0||y===H-1);if(corner)continue;const border=x===0||x===W-1||y===0||y===H-1||((x===1||x===W-2)&&(y===1||y===H-2));if(border&&!(x>0&&x<W-1&&y>0&&y<H-1&&!((x===1||x===W-2)&&(y===1||y===H-2))))cells.push(h('rect',{key:'b'+x+'-'+y,x,y,width:1,height:1,fill:(x===1||x===W-2)&&(y===1||y===H-2)?'#141418':'#141418'}));else cells.push(h('rect',{key:'f'+x+'-'+y,x,y,width:1,height:1,fill:'#ececf2'}));}
  icon.forEach((row,y)=>[...row].forEach((c,x)=>{if(c!=='.')cells.push(h('rect',{key:'i'+x+'-'+y,x:ox+x,y:oy+y,width:1,height:1,fill:THOUGHT_COLORS[c]}));}));
  [[W-4,H+1,2],[W-2,H+3,1]].forEach(([x,y,s],i)=>{cells.push(h('rect',{key:'d'+i,x:x-.5,y:y-.5,width:s+1,height:s+1,fill:'#141418'}),h('rect',{key:'e'+i,x,y,width:s,height:s,fill:'#ececf2'}));});
- return h('svg',{className:'robot-think',viewBox:'-1 -1 17 17',shapeRendering:'crispEdges',focusable:'false'},cells);}
+ return h('svg',{className:'robot-think'+(first?'':' robot-think-next')+(right?' robot-think-right':''),viewBox:'-1 -1 17 17',shapeRendering:'crispEdges',focusable:'false'},cells);}
 function robotRects(rows,dy,keyp){const out=[];rows.forEach((row,y)=>[...row].forEach((c,x)=>{if(c!=='.')out.push(h('rect',{key:keyp+x+'-'+(y+dy),x,y:y+dy,width:1,height:1,fill:ROBOT_COLORS[c],className:c==='f'?'robot-ember':c==='R'?'robot-rec':c==='r'?'robot-light':c==='h'?'robot-glint':undefined}));}));return out;}
 class PixelRobot extends React.Component{
  constructor(p){super(p);this.state={x:0,dir:1,step:0,look:false,brk:false,thought:'rainbow'};this.timer=0;this.lookUntil=0;this.nextLook=performance.now()+5000+Math.random()*5000;this.hover=false;this.tick=this.tick.bind(this);}
  componentDidMount(){this.reduce=matchMedia('(prefers-reduced-motion: reduce)');this.timer=setInterval(this.tick,140);}
+ startBreak(now,extra){const kinds=['rainbow','unicorn','sandwich'];this.breakUntil=now+9500+Math.random()*2500;this.nextThought=now+3400;this.dreams=(this.dreams||0)+1;this.firstDream=this.dreams;this.setState({step:2,brk:true,look:false,thought:kinds[Math.floor(Math.random()*3)%3],dream:this.dreams,...(extra||{})});}
+ nextDream(now){const kinds=['rainbow','unicorn','sandwich'].filter(k=>k!==this.state.thought);this.nextThought=now+2300+Math.random()*900;this.dreams++;this.setState({thought:kinds[Math.floor(Math.random()*2)%2],dream:this.dreams});}
  componentWillUnmount(){clearInterval(this.timer);}
  tick(){if(document.hidden||!this.track)return;const now=performance.now(),max=Math.max(0,this.track.clientWidth-80);
   let {x,dir,step,look}=this.state;
   if(this.hover&&!this.state.brk){if(!look)this.setState({look:true,step:2});return;}
   if(this.reduce.matches){if(look||step!==2)this.setState({look:false,step:2});return;}
   if(look){if(now<this.lookUntil)return;this.nextLook=now+6000+Math.random()*7000;this.setState({look:false});return;}
-  if(this.state.brk){if(now<this.breakUntil)return;this.nextLook=now+5000+Math.random()*6000;this.setState({brk:false,look:false});return;}
-  if(now>this.nextLook){this.lookUntil=now+2000+Math.random()*800;this.setState({look:true,step:2});return;}
-  x+=dir*2;if(x>=max){x=max;dir=-1;const kinds=['rainbow','unicorn','sandwich'];this.breakUntil=now+7500;this.setState({x,dir,step:2,brk:true,thought:kinds[Math.floor(Math.random()*kinds.length)%3]});return;}else if(x<=0){x=0;dir=1;}
+  if(this.state.brk){if(now<this.breakUntil){if(now>this.nextThought)this.nextDream(now);return;}this.nextLook=now+4000+Math.random()*5000;this.setState({brk:false,look:false});return;}
+  if(now>this.nextLook){if(Math.random()<.6){this.startBreak(now);return;}this.lookUntil=now+2000+Math.random()*800;this.setState({look:true,step:2});return;}
+  x+=dir*2;if(x>=max){x=max;dir=-1;this.startBreak(now,{x,dir});return;}else if(x<=0){x=0;dir=1;}
   this.setState({x,dir,step:step===0?1:0});}
  render(){const {x,dir,step,brk,thought}=this.state,look=this.state.look||brk;
   return h('div',{className:'robot-track','aria-hidden':true,ref:e=>this.track=e},
    h('div',{className:'robot'+(look?' is-looking':'')+(brk?' is-break':''),style:{transform:`translateX(${x}px)`},onPointerEnter:()=>{this.hover=true;this.tick();},onPointerLeave:()=>{this.hover=false;this.nextLook=performance.now()+6000;this.setState({look:false});}},
     look&&!brk?h('span',{className:'robot-rec-tag'},h('i',null),'REC'):null,
-    brk?h(ThoughtBubble,{kind:thought,key:'tb'}):null,
+    brk?h(ThoughtBubble,{kind:thought,key:'tb'+this.state.dream,first:this.state.dream===this.firstDream,right:x<70}):null,
     h('svg',{className:'robot-sprite',viewBox:'0 0 34 20',shapeRendering:'crispEdges',focusable:'false',style:{transform:look?'none':`scaleX(${dir})`}},
      look?null:h('g',{className:'robot-beam'},ROBOT_BEAM.map(([bx,by,o])=>h('rect',{key:'v'+bx+'-'+by,x:bx,y:by,width:1,height:1,fill:'#cfcaff',opacity:o}))),
      robotRects(look?ROBOT_HEAD_FRONT:ROBOT_HEAD_SIDE,0,'h'),brk?h('g',{className:'robot-cig'},robotRects([ROBOT_SMOKE_ROW],6,'c'),[0,1,2].map(i=>h('rect',{key:'p'+i,className:'robot-puff robot-puff-'+i,x:18,y:5,width:1+(i===1?1:0),height:1+(i===1?1:0),fill:'#c9c9d4'}))):null,robotRects(ROBOT_BODY,8,'b'),robotRects(ROBOT_LEGS[step],17,'l'))));}
