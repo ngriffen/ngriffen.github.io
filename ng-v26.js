@@ -75,33 +75,13 @@ function oceanState(t,seed,aspect){
 }
 const oceanVertex=`attribute vec2 a; void main(){gl_Position=vec4(a,0.,1.);}`;
 const oceanFragment=`precision highp float;
-uniform vec2 res; uniform float time; uniform vec3 rip[5]; uniform float phases[8]; uniform vec4 ball;
+uniform vec2 res; uniform float time; uniform vec3 rip[5]; uniform float phases[8]; uniform vec4 ball;uniform sampler2D spr;
 const vec3 sun=vec3(-.25,.25,.935);
 float phase(float k){if(k<.8)return phases[0];if(k<1.3)return phases[1];if(k<2.)return phases[2];if(k<4.)return phases[3];if(k<8.)return phases[4];if(k<12.)return phases[5];if(k<19.)return phases[6];return phases[7];}
 float wave(vec2 p,vec2 d,float k,float a){return a*sin(dot(p,d)*k-time*sqrt(9.81*k)*.32+phase(k));}
 float height(vec2 p){return wave(p,vec2(.16,.987),.63,.37)+wave(p,vec2(-.49,.872),1.04,.18)+wave(p,vec2(.67,.742),1.65,.085)+wave(p,vec2(-.82,.572),2.6,.035);}
 vec2 slope(vec2 p,vec2 d,float k,float a){return d*(a*k*cos(dot(p,d)*k-time*sqrt(9.81*k)*.32+phase(k)));}
 vec3 sky(vec3 r){float y=max(r.y,0.);return mix(vec3(.29,.32,.41),vec3(.043,.052,.09),pow(y,.43));}
-float h3(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}
-float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
- return mix(mix(mix(h3(i),h3(i+vec3(1.,0.,0.)),f.x),mix(h3(i+vec3(0.,1.,0.)),h3(i+vec3(1.,1.,0.)),f.x),f.y),
-            mix(mix(h3(i+vec3(0.,0.,1.)),h3(i+vec3(1.,0.,1.)),f.x),mix(h3(i+vec3(0.,1.,1.)),h3(i+vec3(1.,1.,1.)),f.x),f.y),f.z);}
-vec2 rot2(vec2 p,float a){float c=cos(a),s=sin(a);return vec2(c*p.x-s*p.y,s*p.x+c*p.y);}
-float box2(vec2 p,vec2 b){vec2 d=abs(p)-b;return length(max(d,0.))+min(max(d.x,d.y),0.);}
-float toothed(vec2 p,float R,float h,float n,float a){float r=length(p),an=atan(p.y,p.x)+a;float tooth=clamp(cos(an*n)*2.2+.4,0.,1.);return r-(R+h*tooth);}
-vec3 gearLocal(vec3 p,vec3 c,vec3 gx,vec3 gy,vec3 gz,float rock){vec3 d=p-c;vec3 l=vec3(dot(d,gx),dot(d,gy),dot(d,gz));l.xy=rot2(l.xy,rock);return l;}
-float gearSDF(vec3 p,float R,float t){
- float a=t*.45;vec2 q=p.xy;
- float ring=max(toothed(q,R*.84,R*.13,34.,a),-(length(q)-R*.70));
- float bar=box2(rot2(q,a+.75),vec2(R*.74,R*.055));
- float ia=-a*1.9;float inner=max(toothed(q,R*.34,R*.07,16.,ia),-(length(q)-R*.24));
- vec2 sq=rot2(q,ia);float spokes=min(box2(sq,vec2(R*.27,R*.035)),box2(sq,vec2(R*.035,R*.27)));float hub=length(q)-R*.08;
- vec2 sc=q-rot2(vec2(R*.50,0.),a+.4);float sat=max(toothed(rot2(sc,0.),R*.15,R*.05,9.,a*4.2),-(length(sc)-R*.05));
- float rivet=min(length(q-rot2(vec2(R*.62,0.),a+.75))-R*.045,length(q-rot2(vec2(-R*.62,0.),a+.75))-R*.045);
- float flat2=min(min(min(ring,bar),min(inner,min(spokes,hub))),min(sat,rivet));
- float th=R*.07+R*.03*step(min(min(hub,rivet),inner),0.);
- return max(flat2,abs(p.z)-th);
-}
 void main(){
  vec2 uv=gl_FragCoord.xy/res, q=(2.*gl_FragCoord.xy-res)/res.y;
  // A gentle, screen-space refraction emanates from the pointer.
@@ -123,38 +103,43 @@ void main(){
   col=mix(col,vec3(.29,.32,.41),1.-exp(-dist*.010));
   col=mix(col,sky(ray),1.-smoothstep(.006,.026,-ray.y));
  }
- // Rusty rotating gear (after the reference photo): ray-marched extruded gear that floats and bobs.
- float GR=ball.w*2.6;vec3 gc=vec3(ball.x,ball.y+GR*.42,ball.z);vec3 ro=vec3(0.,2.65,0.);
- vec3 gz=normalize(vec3(-ball.x*.35,0.,-1.));vec3 gx=normalize(cross(vec3(0.,1.,0.),gz));vec3 gy=cross(gz,gx);
- float rock=sin(time*.6)*.07;
- vec3 oc=ro-gc;float gb=dot(ray,oc),gd=gb*gb-dot(oc,oc)+GR*GR*1.12;
- if(gd>0.){
-  float t0=max(-gb-sqrt(gd),0.),t1=min(-gb+sqrt(gd),waterDist),tt=t0;bool hit=false;
-  for(int i=0;i<72;i++){vec3 lp=gearLocal(ro+ray*tt,gc,gx,gy,gz,rock);float d=gearSDF(lp,GR,time);if(d<.0006*tt){hit=true;break;}tt+=max(d*.65,.0008);if(tt>t1)break;}
-  if(hit&&tt<waterDist){
-   vec3 hp=ro+ray*tt;vec2 e=vec2(.0012,0.);
-   vec3 nl=normalize(vec3(gearSDF(gearLocal(hp+e.xyy,gc,gx,gy,gz,rock),GR,time)-gearSDF(gearLocal(hp-e.xyy,gc,gx,gy,gz,rock),GR,time),
-     gearSDF(gearLocal(hp+e.yxy,gc,gx,gy,gz,rock),GR,time)-gearSDF(gearLocal(hp-e.yxy,gc,gx,gy,gz,rock),GR,time),
-     gearSDF(gearLocal(hp+e.yyx,gc,gx,gy,gz,rock),GR,time)-gearSDF(gearLocal(hp-e.yyx,gc,gx,gy,gz,rock),GR,time)));
-   vec3 lp=gearLocal(hp,gc,gx,gy,gz,rock)/GR,light=normalize(vec3(-.5,.9,-.6));
-   float rust=smoothstep(.32,.72,n3(lp*9.)*.65+n3(lp*31.)*.35);float pits=.72+.28*n3(lp*95.);float streak=n3(vec3(lp.x*6.,lp.y*40.,lp.z*6.));
-   vec3 steel=vec3(.33,.31,.30)*(.85+.3*streak),rustc=mix(vec3(.30,.16,.08),vec3(.62,.34,.15),n3(lp*55.));
-   vec3 base=mix(steel,rustc,rust)*pits;
-   float diffuse=max(dot(nl,light),0.),spec=pow(max(dot(reflect(-light,nl),-ray),0.),24.)*(1.-rust)*.35;
-   float rim=pow(1.-max(dot(nl,-ray),0.),2.5);float wet=smoothstep(.05,-.05,hp.y-height(hp.xz)-.03);
-   base*=mix(1.,.62,wet);
-   col=base*(.28+.72*diffuse)+vec3(1.,.8,.6)*spec+vec3(.25,.14,.07)*rim*.25;
+ // Pixel-art computer floating in the water: a flat sprite facing the camera, rocking and bobbing.
+ float S=ball.w*6.;vec3 cc=vec3(ball.x,ball.y+S*.1,ball.z);vec3 ro=vec3(0.,2.65,0.);
+ vec3 cn=normalize(vec3(-ball.x*.35,0.,-1.));vec3 cx=normalize(cross(cn,vec3(0.,1.,0.)));vec3 cy=cross(cx,cn);
+ float rk=sin(time*.7)*.06+sin(time*1.3)*.025;float dn=dot(ray,cn);
+ if(abs(dn)>.0001){
+  float tp=dot(cc-ro,cn)/dn;
+  if(tp>0.&&tp<waterDist){
+   vec3 hp=ro+ray*tp;vec2 lp=vec2(dot(hp-cc,cx),dot(hp-cc,cy));float cr=cos(rk),sr=sin(rk);lp=vec2(cr*lp.x+sr*lp.y,-sr*lp.x+cr*lp.y);
+   vec2 uv=lp/S+.5;
+   if(uv.x>0.&&uv.x<1.&&uv.y>0.&&uv.y<1.){
+    vec2 tx=floor(vec2(uv.x,1.-uv.y)*32.);vec4 s=texture2D(spr,(tx+.5)/32.);
+    if(s.a>.5){
+     bool screen=tx.x>=7.&&tx.x<=24.&&tx.y>=6.&&tx.y<=16.;
+     bool cursor=tx.x>=15.&&tx.x<=16.&&tx.y==12.&&fract(time*.9)<.55;
+     vec3 c=s.rgb;if(cursor)c=vec3(.93,.92,1.);
+     float lit=.62+.38*clamp(1.-uv.y*.8+lp.x*.15,0.,1.);
+     float wet=smoothstep(.07,0.,hp.y-height(hp.xz));
+     col=screen?c*(1.15+.1*sin(time*3.+tx.y*1.7)):c*lit*mix(1.,.6,wet);
+    }
+   }
   }
  }
  float vign=1.-.22*dot(q*.55,q*.55);col*=vign;gl_FragColor=vec4(pow(max(col,0.),vec3(.85)),1.);
 }`;
-function gear2(x,y,R,t){const rot=(px,py,a)=>[Math.cos(a)*px-Math.sin(a)*py,Math.sin(a)*px+Math.cos(a)*py],box=(px,py,bx,by)=>{const dx=Math.abs(px)-bx,dy=Math.abs(py)-by;return Math.hypot(Math.max(dx,0),Math.max(dy,0))+Math.min(Math.max(dx,dy),0);},tooth=(px,py,r0,hh,n,a)=>{const r=Math.hypot(px,py),an=Math.atan2(py,px)+a;return r-(r0+hh*Math.min(1,Math.max(0,Math.cos(an*n)*2.2+.4)));};
- const a=t*.45,r=Math.hypot(x,y),ring=Math.max(tooth(x,y,R*.84,R*.13,34,a),-(r-R*.70)),[bx,by]=rot(x,y,a+.75),bar=box(bx,by,R*.74,R*.055),ia=-a*1.9,inner=Math.max(tooth(x,y,R*.34,R*.07,16,ia),-(r-R*.24)),[sx,sy]=rot(x,y,ia),spokes=Math.min(box(sx,sy,R*.27,R*.035),box(sx,sy,R*.035,R*.27)),hub=r-R*.08;
- return Math.min(ring,bar,inner,spokes,hub);}
+/* 32x32 pixel-art retro computer used as the floating object in the ocean. */
+function makeComputerSprite(){const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d');const R=(x,y,w,hh,col)=>{g.fillStyle=col;g.fillRect(x,y,w,hh);};
+ const O='#141418',B='#d9cfb4',D='#b3a789',L='#ece4cc';
+ R(3,2,26,22,O);R(4,3,24,20,B);R(4,3,24,1,L);R(4,3,1,19,L);R(26,4,2,19,D);R(5,21,23,2,D);
+ R(6,5,20,13,O);R(7,6,18,11,'#120f2e');R(22,7,2,1,'#3a3470');R(23,8,1,1,'#3a3470');
+ R(8,8,9,1,'#a5a0ff');R(8,10,12,1,'#a5a0ff');R(8,12,6,1,'#a5a0ff');R(8,14,10,1,'#6d66e8');
+ R(16,19,8,1,O);R(7,19,2,1,'#4cc35a');
+ R(12,24,8,2,O);R(13,24,6,2,D);R(7,26,18,4,O);R(8,26,16,2,B);R(8,28,16,1,D);
+ return c;}
 class Waves extends React.Component{
  constructor(p){super(p);this.frame=0;this.clock=0;this.seed=Math.random()*1000;this.lastFrame=null;this.last=null;this.ripples=[];this.draw=this.draw.bind(this);this.move=this.move.bind(this);this.visibility=this.visibility.bind(this);}
  componentDidMount(){this.media=matchMedia('(prefers-reduced-motion: reduce)');this.init();this.observer=new ResizeObserver(()=>{if(!this.frame)this.draw(performance.now())});this.observer.observe(this.canvas);document.addEventListener('visibilitychange',this.visibility);this.draw(performance.now());}
- init(){try{const gl=this.canvas.getContext('webgl',{alpha:false,antialias:false,powerPreference:'low-power'});if(!gl)throw Error('WebGL unavailable');const compile=(type,source)=>{let sh=gl.createShader(type);gl.shaderSource(sh,source);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));return sh};const program=gl.createProgram();gl.attachShader(program,compile(gl.VERTEX_SHADER,oceanVertex));gl.attachShader(program,compile(gl.FRAGMENT_SHADER,oceanFragment));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);const a=gl.getAttribLocation(program,'a');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);this.gl=gl;this.program=program;this.loc={res:gl.getUniformLocation(program,'res'),time:gl.getUniformLocation(program,'time'),rip:gl.getUniformLocation(program,'rip[0]'),phases:gl.getUniformLocation(program,'phases[0]'),ball:gl.getUniformLocation(program,'ball')};this.canvas.dataset.renderer='webgl';}catch(e){this.gl=null;this.canvas.style.display='none';this.canvas=this.fallback;this.ctx=this.canvas.getContext('2d');this.canvas.style.display='block';this.canvas.dataset.renderer='canvas2d';}}
+ init(){try{const gl=this.canvas.getContext('webgl',{alpha:false,antialias:false,powerPreference:'low-power'});if(!gl)throw Error('WebGL unavailable');const compile=(type,source)=>{let sh=gl.createShader(type);gl.shaderSource(sh,source);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));return sh};const program=gl.createProgram();gl.attachShader(program,compile(gl.VERTEX_SHADER,oceanVertex));gl.attachShader(program,compile(gl.FRAGMENT_SHADER,oceanFragment));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);const a=gl.getAttribLocation(program,'a');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);this.gl=gl;this.program=program;this.loc={res:gl.getUniformLocation(program,'res'),time:gl.getUniformLocation(program,'time'),rip:gl.getUniformLocation(program,'rip[0]'),phases:gl.getUniformLocation(program,'phases[0]'),ball:gl.getUniformLocation(program,'ball')};const tex=gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,makeComputerSprite());for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.NEAREST],[gl.TEXTURE_MAG_FILTER,gl.NEAREST],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);gl.uniform1i(gl.getUniformLocation(program,'spr'),0);this.canvas.dataset.renderer='webgl';}catch(e){this.gl=null;this.canvas.style.display='none';this.canvas=this.fallback;this.ctx=this.canvas.getContext('2d');this.canvas.style.display='block';this.canvas.dataset.renderer='canvas2d';}}
  componentWillUnmount(){cancelAnimationFrame(this.frame);this.observer.disconnect();document.removeEventListener('visibilitychange',this.visibility);}
  visibility(){cancelAnimationFrame(this.frame);this.frame=0;this.lastFrame=null;if(!document.hidden)this.draw(performance.now());}
  componentDidUpdate(){if(this.props.paused||this.media.matches){cancelAnimationFrame(this.frame);this.frame=0;this.ripples=[];this.lastFrame=null;this.draw(performance.now())}else if(!this.frame)this.draw(performance.now());}
@@ -168,16 +153,16 @@ class Waves extends React.Component{
  const c=this.ctx,t=this.clock/1000,ww=Math.min(W,280),hh=Math.max(1,Math.round(ww*H/W));if(!this.low){this.low=document.createElement('canvas');this.lctx=this.low.getContext('2d');}if(this.low.width!==ww||this.low.height!==hh){this.low.width=ww;this.low.height=hh;this.pixels=this.lctx.createImageData(ww,hh);}const data=this.pixels.data;
  const waveList=this.ocean.waves;
  const norm=(x,y,z)=>{let l=Math.hypot(x,y,z);return [x/l,y/l,z/l]};const sky=y=>{let m=Math.pow(Math.max(0,y),.43);return [.29-.247*m,.32-.268*m,.41-.32*m]};const sun=norm(-.25,.25,.935),now=performance.now();
- const [bx,by,bz,br]=this.ocean.ball,GRc=br*2.6,gyc=by+GRc*.42,gzc=bz;
+ const [bx,by,bz,br]=this.ocean.ball,GRc=br*6,gyc=by+GRc*.1,gzc=bz;if(!this.sprPx)this.sprPx=makeComputerSprite().getContext('2d').getImageData(0,0,32,32).data;const spr=this.sprPx;
  for(let y=0;y<hh;y++)for(let x=0;x<ww;x++){
  let u=(x+.5)/ww,v=1-(y+.5)/hh,qx=(2*u-1)*W/H,qy=2*v-1;for(const r of this.ripples){let age=(now-r.time)/3900,dx=(u-r.x)*W/H,dy=v-r.y,d=Math.hypot(dx,dy),q=(d-(.01+.28*age))/.053;if(d>.001&&Math.abs(q)<2){let a=.012*Math.sin(q*4)*Math.exp(-q*q*1.6)*Math.min(1,age/.16)*Math.pow(1-age,1.5);qx+=dx/d*a;qy+=dy/d*a;}}
  const [rx,ry,rz]=norm(qx*.68,qy*.68-.30,1);let rgb=sky(ry),waterDist=Infinity;
  if(ry<-.006){let dist=2.65/-ry;for(let i=0;i<3;i++){let px=rx*dist,pz=rz*dist,ht=0;for(let j=0;j<4;j++){let [kx,kz,a,ph]=waveList[j];ht+=a*Math.sin(kx*px+kz*pz+ph);}dist=.45*dist+.55*(2.65-ht)/-ry;}waterDist=dist;let px=rx*dist,pz=rz*dist,sx=0,sz=0,detail=Math.max(0,Math.min(1,(75-dist)/59));for(let j=0;j<8;j++){let [kx,kz,a,ph]=waveList[j],d=a*Math.cos(kx*px+kz*pz+ph)*(j<4?1:detail);sx+=kx*d;sz+=kz*d;}const [nx,ny,nz]=norm(-sx,1,-sz);let dot=nx*rx+ny*ry+nz*rz,f=.035+.965*Math.pow(1-Math.max(0,-dot),4.5),vx=rx-2*dot*nx,vy=ry-2*dot*ny,vz=rz-2*dot*nz,sp=Math.max(0,vx*sun[0]+vy*sun[1]+vz*sun[2]),shine=Math.pow(sp,70)*.56,broad=Math.pow(sp,12)*.35,ref=sky(vy),shade=.55+.45*(-.4*nx+.7*ny+.5*nz),fog=1-Math.exp(-dist*.010);let mix=Math.max(0,Math.min(1,(-ry-.006)/.020));for(let i=0;i<3;i++){let base=[.035,.058,.115][i]*shade*(1-f)+ref[i]*f+[.54,.55,.68][i]*shine+[.16,.18,.27][i]*broad;base=base*(1-fog)+[.29,.32,.41][i]*fog;rgb[i]=rgb[i]*(1-mix)+base*mix;}}
- if(rz>0){const gt=gzc/rz;if(gt>0&&gt<waterDist){const lx=rx*gt-bx,ly=2.65+ry*gt-gyc;if(lx*lx+ly*ly<GRc*GRc*1.1){const d=gear2(lx,ly,GRc,t);if(d<0){const n=(Math.sin(lx*913.1+ly*377.7)*43758.5453)%1,rust=Math.abs(n)>.42?1:0,sh=.75+.25*Math.abs(Math.sin(lx*61+ly*47));rgb=(rust?[.55,.30,.13]:[.34,.31,.30]).map(c=>c*sh*(.55+.45*Math.max(0,.5-ly/GRc*.5)));}}}}
+ if(rz>0){const gt=gzc/rz;if(gt>0&&gt<waterDist){const lx=rx*gt-bx,ly=2.65+ry*gt-gyc,u=lx/GRc+.5,v=.5-ly/GRc;if(u>0&&u<1&&v>0&&v<1){const tx=Math.floor(u*32),ty=Math.floor(v*32),k=(ty*32+tx)*4;if(spr[k+3]>127){const screen=tx>=7&&tx<=24&&ty>=6&&ty<=16,f=screen?1.1:.62+.38*Math.max(0,1-v*.8);rgb=[spr[k]/255*f,spr[k+1]/255*f,spr[k+2]/255*f];}}}}
  const vign=1-.22*(qx*qx+qy*qy)*.55*.55,k=(y*ww+x)*4;for(let i=0;i<3;i++)data[k+i]=255*Math.pow(Math.max(0,rgb[i]*vign),.85);data[k+3]=255;}
  this.lctx.putImageData(this.pixels,0,0);c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';c.drawImage(this.low,0,0,W,H);
  }
- render(){return h('div',{className:'signal ocean',onPointerMove:this.move},h('canvas',{className:'ocean-art',role:'img','aria-label':'Gently rolling animated ocean at twilight with a rusty gear turning on the surface',ref:e=>{if(e&&!this.ctx)this.canvas=e;}}),h('canvas',{className:'ocean-art',role:'img','aria-label':'Gently rolling animated ocean with a rusty gear turning on the surface (Canvas fallback)',style:{display:'none'},ref:e=>{if(e)this.fallback=e;}}));}
+ render(){return h('div',{className:'signal ocean',onPointerMove:this.move},h('canvas',{className:'ocean-art',role:'img','aria-label':'Gently rolling animated ocean at twilight with a pixel-art computer floating on the surface',ref:e=>{if(e&&!this.ctx)this.canvas=e;}}),h('canvas',{className:'ocean-art',role:'img','aria-label':'Gently rolling animated ocean with a pixel-art computer floating on the surface (Canvas fallback)',style:{display:'none'},ref:e=>{if(e)this.fallback=e;}}));}
 }
 class Hero extends React.Component{
  constructor(p){super(p);this.state={paused:typeof matchMedia!=='undefined'&&matchMedia('(prefers-reduced-motion: reduce)').matches};}
