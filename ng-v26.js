@@ -81,7 +81,7 @@ function oceanState(t,seed,aspect){
 }
 const oceanVertex=`attribute vec2 a; void main(){gl_Position=vec4(a,0.,1.);}`;
 const oceanFragment=`precision highp float;
-uniform vec2 res; uniform float time; uniform vec3 rip[5]; uniform float phases[8]; uniform vec4 ball;uniform sampler2D spr;
+uniform vec2 res; uniform float time; uniform vec3 rip[5]; uniform float phases[8]; uniform vec4 ball;uniform sampler2D spr;uniform float seed;
 const vec3 sun=vec3(-.25,.25,.935);
 float phase(float k){if(k<.8)return phases[0];if(k<1.3)return phases[1];if(k<2.)return phases[2];if(k<4.)return phases[3];if(k<8.)return phases[4];if(k<12.)return phases[5];if(k<19.)return phases[6];return phases[7];}
 float wave(vec2 p,vec2 d,float k,float a){return a*sin(dot(p,d)*k-time*sqrt(9.81*k)*.32+phase(k));}
@@ -113,8 +113,32 @@ vec3 nested(vec2 sc){vec2 sp=sc;
   sp=q;
  }
  return vec3(hsh(floor(sp*4.)+floor(time*12.)))*.5;}
-vec3 screenColor(vec2 sc,vec3 card){float slot=mod(floor(time/9.),4.);float ph=fract(time/9.)*9.;
- vec3 c=slot==1.?matrixRain(sc):slot==3.?nested(sc):card;
+// Pixel homage to Van Gogh's The Starry Night (1889): swirling sky, haloed stars, moon, cypress, village.
+vec3 starry(vec2 sc){vec2 u=(floor((sc-vec2(14.,12.))*2.)+.5)/vec2(72.,44.);float A=36./22.;vec2 P=vec2(u.x*A,u.y);
+ vec3 c=mix(vec3(.10,.20,.50),vec3(.16,.30,.58),u.y);
+ float w=sin(u.x*13.+sin(u.y*9.+time*.35)*2.2-time*.25+u.y*6.);
+ if(w>.55)c=vec3(.30,.50,.82);if(w>.85)c=vec3(.70,.82,.90);
+ vec2 sw=P-vec2(.46*A,.30);float r=length(sw*vec2(1.,1.5)),an=atan(sw.y,sw.x);
+ if(r<.20){float sp=fract(an/6.2832+r*5.-time*.07);c=sp<.3?vec3(.78,.88,.92):sp<.55?vec3(.32,.52,.85):c;}
+ for(int i=0;i<7;i++){vec2 sp=i==0?vec2(.13,.13):i==1?vec2(.30,.08):i==2?vec2(.62,.10):i==3?vec2(.76,.30):i==4?vec2(.55,.45):i==5?vec2(.24,.40):vec2(.92,.40);
+  float d=length(P-vec2(sp.x*A,sp.y));float tw=.004*sin(time*2.+float(i)*1.7);
+  if(d<.075+tw)c=mod(floor(d*70.),2.)<1.?vec3(.86,.86,.55):vec3(.42,.58,.80);
+  if(d<.035+tw)c=vec3(1.,.86,.30);}
+ float dm=length(P-vec2(.88*A,.15));if(dm<.13)c=mod(floor(dm*60.),2.)<1.?vec3(1.,.80,.30):vec3(.95,.70,.25);
+ if(dm<.075)c=length(P-vec2(.88*A+.035,.13))<.065?vec3(.98,.62,.15):vec3(1.,.90,.45);
+ float hill=.70+.06*sin(u.x*5.+1.)+.03*sin(u.x*13.);
+ if(u.y>hill){c=mix(vec3(.10,.18,.40),vec3(.05,.08,.22),(u.y-hill)*3.);if(mod(floor(u.x*30.+u.y*20.),3.)<1.)c*=1.25;}
+ float vy=.82+.02*sin(u.x*7.);
+ if(u.y>vy&&u.x>.30){vec2 hc=floor(vec2(u.x*20.,u.y*30.));float hs=hsh(hc);c=hs<.55?vec3(.14,.18,.30):c;if(hs<.15)c=vec3(1.,.85,.35);}
+ if(abs(u.x-.62)<(u.y-.58)*.08&&u.y>.58&&u.y<vy+.04)c=vec3(.08,.12,.25);
+ float cy=clamp((u.y-.04)/.96,0.,1.);float hw=.085*cy+.012*sin(u.y*28.+time*.8)*cy;
+ if(abs(u.x-.13-.01*sin(u.y*9.))<hw&&u.y>.04){c=vec3(.04,.11,.07);if(mod(floor(u.y*44.+u.x*30.+time*1.5),3.)<1.)c=vec3(.14,.28,.14);}
+ return c;}
+// Each 9 s slot shows a random screen (0 card, 1 binary rain, 2 nested TVs, 3 Starry Night), avoiding back-to-back repeats.
+float pick(float k){return floor(hsh(vec2(k,3.7+fract(seed*.137)*50.))*4.);}
+vec3 screenColor(vec2 sc,vec3 card){float k=floor(time/9.);float ph=fract(time/9.)*9.;
+ float m=pick(k);if(m==pick(k-1.))m=mod(m+1.,4.);
+ vec3 c=m==1.?matrixRain(sc):m==2.?nested(sc):m==3.?starry(sc):card;
  if(ph<.35)c=vec3(hsh(floor(sc*3.)+floor(time*20.)));
  return c;}
 void main(){
@@ -232,7 +256,7 @@ function makeComputerSprite(){const c=document.createElement('canvas');c.width=c
 class Waves extends React.Component{
  constructor(p){super(p);this.frame=0;this.clock=0;this.seed=Math.random()*1000;this.lastFrame=null;this.last=null;this.ripples=[];this.draw=this.draw.bind(this);this.move=this.move.bind(this);this.visibility=this.visibility.bind(this);}
  componentDidMount(){this.media=matchMedia('(prefers-reduced-motion: reduce)');this.init();this.observer=new ResizeObserver(()=>{if(!this.frame)this.draw(performance.now())});this.observer.observe(this.canvas);document.addEventListener('visibilitychange',this.visibility);this.draw(performance.now());}
- init(){try{const gl=this.canvas.getContext('webgl',{alpha:false,antialias:false,powerPreference:'low-power'});if(!gl)throw Error('WebGL unavailable');const compile=(type,source)=>{let sh=gl.createShader(type);gl.shaderSource(sh,source);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));return sh};const program=gl.createProgram();gl.attachShader(program,compile(gl.VERTEX_SHADER,oceanVertex));gl.attachShader(program,compile(gl.FRAGMENT_SHADER,oceanFragment));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);const a=gl.getAttribLocation(program,'a');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);this.gl=gl;this.program=program;this.loc={res:gl.getUniformLocation(program,'res'),time:gl.getUniformLocation(program,'time'),rip:gl.getUniformLocation(program,'rip[0]'),phases:gl.getUniformLocation(program,'phases[0]'),ball:gl.getUniformLocation(program,'ball')};const tex=gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,makeComputerSprite());for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.NEAREST],[gl.TEXTURE_MAG_FILTER,gl.NEAREST],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);gl.uniform1i(gl.getUniformLocation(program,'spr'),0);this.canvas.dataset.renderer='webgl';}catch(e){this.gl=null;this.canvas.style.display='none';this.canvas=this.fallback;this.ctx=this.canvas.getContext('2d');this.canvas.style.display='block';this.canvas.dataset.renderer='canvas2d';}}
+ init(){try{const gl=this.canvas.getContext('webgl',{alpha:false,antialias:false,powerPreference:'low-power'});if(!gl)throw Error('WebGL unavailable');const compile=(type,source)=>{let sh=gl.createShader(type);gl.shaderSource(sh,source);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));return sh};const program=gl.createProgram();gl.attachShader(program,compile(gl.VERTEX_SHADER,oceanVertex));gl.attachShader(program,compile(gl.FRAGMENT_SHADER,oceanFragment));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);const a=gl.getAttribLocation(program,'a');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);this.gl=gl;this.program=program;this.loc={res:gl.getUniformLocation(program,'res'),time:gl.getUniformLocation(program,'time'),rip:gl.getUniformLocation(program,'rip[0]'),phases:gl.getUniformLocation(program,'phases[0]'),ball:gl.getUniformLocation(program,'ball')};const tex=gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,makeComputerSprite());for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.NEAREST],[gl.TEXTURE_MAG_FILTER,gl.NEAREST],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);gl.uniform1i(gl.getUniformLocation(program,'spr'),0);gl.uniform1f(gl.getUniformLocation(program,'seed'),this.seed);this.canvas.dataset.renderer='webgl';}catch(e){this.gl=null;this.canvas.style.display='none';this.canvas=this.fallback;this.ctx=this.canvas.getContext('2d');this.canvas.style.display='block';this.canvas.dataset.renderer='canvas2d';}}
  componentWillUnmount(){cancelAnimationFrame(this.frame);this.observer.disconnect();document.removeEventListener('visibilitychange',this.visibility);}
  visibility(){cancelAnimationFrame(this.frame);this.frame=0;this.lastFrame=null;if(!document.hidden)this.draw(performance.now());}
  componentDidUpdate(){if(this.props.paused||this.media.matches){cancelAnimationFrame(this.frame);this.frame=0;this.ripples=[];this.lastFrame=null;this.draw(performance.now())}else if(!this.frame)this.draw(performance.now());}
