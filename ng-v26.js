@@ -165,8 +165,8 @@ void main(){
  // Pixel-art CRT computer floating in the water: ray-traced boxes (bezel, tapered back, stand, base).
  // It rocks and bobs, and every so often turns to show its back from an angle.
  float S=ball.w*6.;vec3 cc=vec3(ball.x,ball.y+S*.1,ball.z);vec3 ro=vec3(0.,2.65,0.);
- float cyc=mod(time,28.);float turn=smoothstep(12.,17.,cyc)-smoothstep(21.,26.,cyc);float sgn=mod(floor(time/28.),2.)<1.?1.:-1.;
- float yaw=sin(time*.3)*.1+sgn*turn*2.45;
+ float cyc=mod(time,48.);float turn=smoothstep(14.,26.,cyc)-smoothstep(33.,45.,cyc);float sgn=mod(floor(time/48.),2.)<1.?1.:-1.;
+ float yaw=sin(time*.15)*.08+sgn*turn*2.45;
  vec3 cn0=normalize(vec3(-ball.x*.35,0.,-1.));vec3 cx0=normalize(cross(cn0,vec3(0.,1.,0.)));
  vec3 cn=normalize(cos(yaw)*cn0+sin(yaw)*cx0);vec3 cx=normalize(cross(cn,vec3(0.,1.,0.)));vec3 cy=cross(cx,cn);
  float rk=sin(time*.7)*.06+sin(time*1.3)*.025;float cr=cos(rk),sr=sin(rk);
