@@ -31,3 +31,18 @@ body{background:#09090b}
 /* Pixel menu */
 .motion-nav .nav-face{font-family:'Silkscreen',var(--mono);font-weight:400;text-transform:uppercase;letter-spacing:.04em;font-size:16px;line-height:1.25;text-shadow:2px 2px 0 #2b2483}
 .motion-nav .nav-face-hover{color:#a5a0ff}
+
+/* Pixel logo: NG in the square (and the full name on hover) */
+.brand-window{display:block!important}
+.brand-reel{margin:0!important;justify-self:start!important}
+.brand-face{font-family:'Silkscreen',var(--mono);text-transform:uppercase;letter-spacing:.04em;text-shadow:2px 2px 0 #2b2483}
+.brand-initials{font-size:16px;font-weight:700;color:#f4f4f5;letter-spacing:0}
+.brand-full{font-size:16px;font-weight:400}
+.mark{border-width:2px;border-color:#a5a0ff;box-shadow:3px 3px 0 #2b2483;image-rendering:pixelated}
+.brand-expand .brand-window{width:40px;height:40px}
+.brand-face{height:36px;line-height:36px}
+.brand-initials{width:36px;justify-content:center}
+.brand-expand:hover .brand-reel,.brand-expand:focus-visible .brand-reel{transform:translateY(-36px)}
+.brand-reel,.brand-full{width:250px}
+.brand-expand:hover .brand-window,.brand-expand:focus-visible .brand-window{width:252px!important}
+@media (min-width:760px){.brand-slot{flex:0 0 252px!important;width:252px!important}}
