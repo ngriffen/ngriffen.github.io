@@ -88,6 +88,35 @@ float wave(vec2 p,vec2 d,float k,float a){return a*sin(dot(p,d)*k-time*sqrt(9.81
 float height(vec2 p){return wave(p,vec2(.16,.987),.63,.37)+wave(p,vec2(-.49,.872),1.04,.18)+wave(p,vec2(.67,.742),1.65,.085)+wave(p,vec2(-.82,.572),2.6,.035);}
 vec2 slope(vec2 p,vec2 d,float k,float a){return d*(a*k*cos(dot(p,d)*k-time*sqrt(9.81*k)*.32+phase(k)));}
 vec3 sky(vec3 r){float y=max(r.y,0.);return mix(vec3(.29,.32,.41),vec3(.043,.052,.09),pow(y,.43));}
+float hsh(vec2 v){return fract(sin(dot(v,vec2(12.9898,78.233)))*43758.5453);}
+// Binary glyphs (3x5) for the matrix rain: 0 and 1 packed as 15-bit numbers.
+float glyph(float dg,vec2 g){if(g.x>2.||g.y>4.)return 0.;float code=dg>.5?11415.:31599.;float idx=(4.-g.y)*3.+(2.-g.x);return mod(floor(code/pow(2.,idx)),2.);}
+vec3 matrixRain(vec2 sc){vec2 m=(sc-vec2(14.,12.))*3.;vec2 cell=floor(m/vec2(4.,6.));vec2 g=floor(mod(m,vec2(4.,6.)));
+ float r=hsh(vec2(cell.x,7.1));float head=mod(time*(2.+r*3.)+r*40.,17.);float dist=head-cell.y;
+ if(dist<0.||dist>6.)return vec3(.0,.03,.01);
+ float dg=step(.5,hsh(cell+floor(time*(2.+r*3.)+r*9.)));float on=glyph(dg,g);
+ vec3 gr=vec3(.15,.95,.35)*(1.-dist/6.5);if(dist<1.)gr=vec3(.75,1.,.8);
+ return mix(vec3(.0,.03,.01),gr,on);}
+// Droste: the screen shows the floating monitor again, whose screen shows it again, and so on.
+vec3 nested(vec2 sc){vec2 sp=sc;
+ for(int k=0;k<5;k++){
+  if(sp.x<14.||sp.x>=50.||sp.y<12.||sp.y>=34.)break;
+  vec2 u=sp-vec2(14.,12.);float fk=float(k);
+  vec2 ctr=vec2(18.+sin(time*.7+fk*1.7)*2.,10.6+sin(time*1.1+fk)*.8);float Z=24.;
+  vec2 q=(u-ctr)/Z*64.+32.;
+  float wl=sin(u.x*.55+time*1.6+fk)*.8+15.;
+  vec3 bg=u.y>wl?vec3(.05,.08,.16)+.05*step(.6,fract(u.x*.25+u.y*.4-time*.5)):vec3(.2,.22,.34)-u.y*.006;
+  if(q.x<0.||q.x>=64.||q.y<0.||q.y>=64.)return bg*(1.-fk*.1);
+  vec4 s=texture2D(spr,(floor(q)+.5)/64.);
+  if(s.a<.5)return bg*(1.-fk*.1);
+  if(q.x<14.||q.x>=50.||q.y<12.||q.y>=34.)return s.rgb*(1.-fk*.1);
+  sp=q;
+ }
+ return vec3(hsh(floor(sp*4.)+floor(time*12.)))*.5;}
+vec3 screenColor(vec2 sc,vec3 card){float slot=mod(floor(time/9.),4.);float ph=fract(time/9.)*9.;
+ vec3 c=slot==1.?matrixRain(sc):slot==3.?nested(sc):card;
+ if(ph<.35)c=vec3(hsh(floor(sc*3.)+floor(time*20.)));
+ return c;}
 void main(){
  vec2 uv=gl_FragCoord.xy/res, q=(2.*gl_FragCoord.xy-res)/res.y;
  // A gentle, screen-space refraction emanates from the pointer.
@@ -112,8 +141,8 @@ void main(){
  // Pixel-art CRT computer floating in the water: ray-traced boxes (bezel, tapered back, stand, base).
  // It rocks and bobs, and every so often turns to show its back from an angle.
  float S=ball.w*6.;vec3 cc=vec3(ball.x,ball.y+S*.1,ball.z);vec3 ro=vec3(0.,2.65,0.);
- float cyc=mod(time,16.);float turn=smoothstep(8.,10.5,cyc)-smoothstep(13.,15.5,cyc);float sgn=mod(floor(time/16.),2.)<1.?1.:-1.;
- float yaw=sin(time*.5)*.12+sgn*turn*2.45;
+ float cyc=mod(time,28.);float turn=smoothstep(12.,17.,cyc)-smoothstep(21.,26.,cyc);float sgn=mod(floor(time/28.),2.)<1.?1.:-1.;
+ float yaw=sin(time*.3)*.1+sgn*turn*2.45;
  vec3 cn0=normalize(vec3(-ball.x*.35,0.,-1.));vec3 cx0=normalize(cross(cn0,vec3(0.,1.,0.)));
  vec3 cn=normalize(cos(yaw)*cn0+sin(yaw)*cx0);vec3 cx=normalize(cross(cn,vec3(0.,1.,0.)));vec3 cy=cross(cx,cn);
  float rk=sin(time*.7)*.06+sin(time*1.3)*.025;float cr=cos(rk),sr=sin(rk);
@@ -139,6 +168,7 @@ void main(){
   if(front){vec2 tx=clamp(floor(vec2((p.x+.5)*64.,(.5-p.y)*64.)),0.,63.);vec4 s=texture2D(spr,(tx+.5)/64.);
    if(s.a>.5)c=s.rgb;
    screen=bid==0.&&tx.x>=14.&&tx.x<=49.&&tx.y>=12.&&tx.y<=33.;
+   if(screen)c=screenColor(vec2((p.x+.5)*64.,(.5-p.y)*64.),c);
    if(screen){c*=mod(tx.y,2.)<1.?1.:.82;c*=.93+.07*step(.5,fract(time*7.3));float roll=fract(time*.18);c*=1.-.25*smoothstep(.08,0.,abs((tx.y-12.)/22.-roll));}
   }else{
    vec3 g=floor(p*64.)/64.;vec3 e3=min(p-bmn,bmx-p)+abs(bn)*9.;float e=min(min(e3.x,e3.y),e3.z);
