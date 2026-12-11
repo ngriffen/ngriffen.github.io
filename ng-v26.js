@@ -136,6 +136,26 @@ vec3 starry(vec2 sc){vec2 u=(floor((sc-vec2(14.,12.))*2.)+.5)/vec2(72.,44.);floa
  return c;}
 // Each 9 s slot shows a random screen (0 card, 1 binary rain, 2 nested TVs, 3 Starry Night), avoiding back-to-back repeats.
 float pick(float k){return floor(hsh(vec2(k,3.7+fract(seed*.137)*50.))*4.);}
+// Rear panel of the CRT in 1/128 pixel units: screws, vent grille, rating label, VGA port, power inlet, rocker switch.
+vec3 rearPanel(vec2 k,vec3 Dk,vec3 O){vec3 c=Dk;
+ if((abs(abs(k.x)-25.)<1.&&(abs(k.y-31.)<1.||abs(k.y+16.)<1.)))return vec3(.42,.42,.45);
+ if(k.y>=22.&&k.y<=31.&&abs(k.x)<=18.&&mod(k.y,3.)<1.&&mod(k.x+18.,12.)>0.)return O*1.6;
+ if(k.x>=-22.&&k.x<=-6.&&k.y>=9.&&k.y<=18.){c=vec3(.90,.88,.82);
+  if(k.x>=-20.&&k.x<=-8.&&mod(k.y,2.)<1.&&k.y>=11.&&k.y<=16.&&hsh(k*vec2(1.,7.))>.3)c=vec3(.38,.38,.40);
+  if(k.x==-22.||k.x==-6.||k.y==9.||k.y==18.)c=vec3(.75,.73,.68);return c;}
+ vec2 v=k-vec2(10.,8.);float hw=6.+floor(v.y*.5+.5);
+ if(abs(v.y)<=1.&&abs(abs(v.x)-9.)<=1.)return vec3(.78,.79,.82);
+ if(abs(v.y)<=2.&&abs(v.x)<=hw){c=vec3(.70,.72,.76);
+  if(abs(v.y)<=1.&&abs(v.x)<=hw-1.){c=vec3(.16,.28,.72);
+   bool pin=(v.y==1.&&abs(v.x)<=4.&&mod(v.x,2.)<1.)||(v.y==0.&&abs(v.x)<=4.&&mod(v.x,2.)<1.)||(v.y==-1.&&abs(v.x)<=3.&&mod(v.x+1.,2.)<1.);
+   if(pin)c=vec3(.05,.06,.12);}
+  return c;}
+ vec2 w=k-vec2(-12.,-2.);
+ if(abs(w.x)<=5.&&abs(w.y)<=4.)return abs(w.x)==5.||abs(w.y)==4.?vec3(.05):vec3(.13,.13,.14);
+ vec2 r=k-vec2(-22.,-2.);
+ if(abs(r.x)<=1.&&abs(r.y)<=2.)return r.y==1.&&r.x==0.?vec3(.85):vec3(.07);
+ if(abs(k.y+18.)<1.&&abs(k.x)<=20.)return Dk*.85;
+ return c;}
 vec3 screenColor(vec2 sc,vec3 card){float k=floor(time/9.);float ph=fract(time/9.)*9.;
  float m=pick(k);if(m==pick(k-1.))m=mod(m+1.,4.);
  vec3 c=m==1.?matrixRain(sc):m==2.?nested(sc):m==3.?starry(sc):card;
@@ -164,9 +184,9 @@ void main(){
  }
  // Pixel-art CRT computer floating in the water: ray-traced boxes (bezel, tapered back, stand, base).
  // It rocks and bobs, and every so often turns to show its back from an angle.
- float S=ball.w*6.;vec3 cc=vec3(ball.x,ball.y+S*.1,ball.z);vec3 ro=vec3(0.,2.65,0.);
+ float S=ball.w*6.;vec3 cc=vec3(ball.x,ball.y+S*.15,ball.z);vec3 ro=vec3(0.,2.65,0.);
  float cyc=mod(time,48.);float turn=smoothstep(14.,26.,cyc)-smoothstep(33.,45.,cyc);float sgn=mod(floor(time/48.),2.)<1.?1.:-1.;
- float yaw=sin(time*.15)*.08+sgn*turn*2.45;
+ float yaw=sin(time*.15)*.08+sgn*turn*2.72;
  vec3 cn0=normalize(vec3(-ball.x*.35,0.,-1.));vec3 cx0=normalize(cross(cn0,vec3(0.,1.,0.)));
  vec3 cn=normalize(cos(yaw)*cn0+sin(yaw)*cx0);vec3 cx=normalize(cross(cn,vec3(0.,1.,0.)));vec3 cy=cross(cx,cn);
  float rk=sin(time*.7)*.06+sin(time*1.3)*.025;float cr=cos(rk),sr=sin(rk);
@@ -175,11 +195,12 @@ void main(){
  d=sign(d)*max(abs(d),vec3(1e-5));
  float tb=1e9;vec3 bn=vec3(0.),bmn=vec3(0.),bmx=vec3(0.);float bid=-1.;
  // Boxes: 0 bezel, 2 swivel neck, 3 pedestal.
- for(int i=0;i<3;i++){
+ for(int i=0;i<4;i++){
   vec3 mn,mx;float id;
   if(i==0){mn=vec3(-.406,-.25,-.12);mx=vec3(.406,.4375,0.);id=0.;}
   else if(i==1){mn=vec3(-.10,-.3125,-.36);mx=vec3(.10,-.24,-.14);id=2.;}
-  else{mn=vec3(-.26,-.40,-.46);mx=vec3(.26,-.3125,-.02);id=3.;}
+  else if(i==2){mn=vec3(-.26,-.40,-.46);mx=vec3(.26,-.3125,-.02);id=3.;}
+  else{mn=vec3(-.124,-.042,-.755);mx=vec3(-.064,.010,-.715);id=5.;}
   vec3 t0=(mn-o)/d,t1=(mx-o)/d,a=min(t0,t1),b=max(t0,t1);
   float tn=max(max(a.x,a.y),a.z),tf=min(min(b.x,b.y),b.z);
   if(tn<tf&&tn>0.&&tn<tb){tb=tn;bid=id;bmn=mn;bmx=mx;
@@ -201,14 +222,14 @@ void main(){
  // 4: loose power cord, a chain of small spheres swaying from the rear plate down into the water.
  float cordT=1e9;vec3 cordN=vec3(0.);
  for(int i=0;i<24;i++){float u=float(i)/23.;
-  vec3 cp=vec3(.04+.12*u+.06*sin(time*.9+u*3.)*u,-.02-.08*u-.48*u*u,Z0-L-.01-.34*u+.05*sin(time*.6+u*2.)*u);
+  vec3 cp=vec3(-.094+.14*u+.06*sin(time*.9+u*3.)*u,-.016-.08*u-.46*u*u,Z0-L-.05-.32*u+.05*sin(time*.6+u*2.)*u);
   vec3 oc=o-cp;float rr=.026;float bb=dot(oc,d),cc2=dot(oc,oc)-rr*rr,h2=bb*bb-cc2;
   if(h2>0.){float t=-bb-sqrt(h2);if(t>0.&&t<cordT){cordT=t;cordN=normalize(oc+d*t);}}}
  if(cordT<tb){tb=cordT;bid=4.;bn=cordN;}
  if(bid>-.5&&tb*S<waterDist){
   vec3 hp=ro+ray*tb*S;vec3 p=o+d*tb;
   vec3 B=vec3(.851,.812,.706),Dk=vec3(.702,.655,.537),O=vec3(.078,.078,.094);
-  vec3 c=bid==1.?Dk:B;bool screen=false;bool front=bn.z>.5&&(bid==0.||bid==3.);
+  vec3 c=bid==1.?Dk:bid==5.?vec3(.09,.09,.10):B;bool screen=false;bool front=bn.z>.5&&(bid==0.||bid==3.);
   if(bid==4.){c=vec3(.13,.13,.15)+.06*step(.5,bn.y);}
   else if(front){vec2 tx=clamp(floor(vec2((p.x+.5)*64.,(.5-p.y)*64.)),0.,63.);vec4 s=texture2D(spr,(tx+.5)/64.);
    if(s.a>.5)c=s.rgb;
@@ -218,7 +239,7 @@ void main(){
   }else if(bid==1.){
    float e=1e9;for(int i=0;i<6;i++){vec3 N=PL[i].xyz;if(dot(normalize(N),bn)<.99)e=min(e,(PL[i].w-dot(N,p))/length(N));}
    vec3 g=floor(p*64.)/64.;
-   if(bn.z<-.9&&abs(g.x)<.14&&g.y>-.06&&g.y<.20&&mod(floor(p.y*64.),4.)<1.5)c=O*1.6;
+   if(bn.z<-.9)c=rearPanel(floor(p.xy*128.),Dk,O);
    if(bn.y>.5&&g.z<-.40&&g.z>-.66&&abs(g.x)<.18&&mod(floor(p.z*64.),4.)<1.5)c=O*1.6;
    if(abs(bn.x)>.5&&g.z<-.30&&g.z>-.62&&g.y>.0&&g.y<.22&&mod(floor(p.z*64.),5.)<1.5)c=O*1.6;
    if(e<1.6/64.)c=O;
