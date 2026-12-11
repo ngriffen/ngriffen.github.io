@@ -106,3 +106,4 @@ body{background:#09090b}
 .robot-think-next{animation-duration:.15s}
 .footerlinks a{display:inline-flex;align-items:center;gap:2px}.footerlinks .link-arrow{width:11px;height:11px;flex:none}
 .journey-cite{display:block;margin-top:10px;font-style:normal;font-size:14px;color:#a5a0ff;letter-spacing:.02em}
+.footer-legal{margin:0;padding:4px 0 18px;text-align:center;font-size:12px;color:#8c89a6;letter-spacing:.02em}.footer-legal a{color:#a5a0ff}

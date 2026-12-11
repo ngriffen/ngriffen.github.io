@@ -348,23 +348,6 @@ class VoiceGuide extends React.Component{
   const sub=live?'Click to end the tour':status==='connecting'?'Allow the microphone if asked':'Voice tour of my research';
   const note=status==='denied'?'Microphone access is needed to talk.':status==='error'?'Could not connect. Try again in a moment.':live?'':'A voice agent that walks you through my research. Uses your microphone.';
   return h('div',{className:'voice-guide'},
-   h('style',null,`
-   .voice-guide{margin-top:28px;max-width:640px}
-   .voice-guide button{--vg-level:0;position:relative;display:inline-flex;align-items:center;gap:14px;font:600 14px/1.2 var(--sans);color:#f4f4f5;background:rgba(9,9,11,.35);border:1px solid var(--signal,#a5a0ff);padding:10px 20px 10px 10px;min-width:min(100%,300px);cursor:pointer;text-align:left;overflow:hidden;transition:transform .35s cubic-bezier(.2,.8,.2,1),border-color .25s,background .25s;box-shadow:0 0 calc(4px + var(--vg-level)*28px) calc(var(--vg-level)*4px) rgba(165,160,255,calc(.12 + var(--vg-level)*.45))}
-   .voice-guide button::before{content:'';position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(165,160,255,.18) 50%,transparent 70%);transform:translateX(-120%);transition:transform .7s ease}
-   .voice-guide button:hover::before{transform:translateX(120%)}
-   .voice-guide button:hover{background:rgba(165,160,255,.08)}
-   .voice-guide button.is-live{background:rgba(165,160,255,.1)}
-   .voice-guide button:active{transform:scale(.98)!important}
-   .voice-guide button:focus-visible{outline:2px solid var(--signal,#a5a0ff);outline-offset:3px}
-   .voice-guide canvas{width:40px;height:40px;flex:none}
-   .voice-guide .vg-text{display:flex;flex-direction:column;gap:4px}
-   .voice-guide .vg-sub{font:10px/1.3 var(--mono);color:#b9b9c3;letter-spacing:.02em}
-   .voice-guide .vg-label{transition:color .25s}
-   .voice-guide button.is-speaking .vg-label{color:#c7c3ff}
-   .voice-guide .voice-note{margin:10px 0 0;font:11px/1.5 var(--mono);color:#b9b9c3;min-height:1.5em}
-   @media(prefers-reduced-motion:reduce){.voice-guide button,.voice-guide button::before{transition:none}}
-   `),
    h('button',{type:'button',ref:e=>this.btn=e,className:(live?'is-live ':'')+(speaking?'is-speaking':''),onClick:this.toggle,onPointerEnter:this.enter,onPointerLeave:this.leave,onPointerMove:this.move,'aria-pressed':live,'aria-label':live?'End conversation with Nickie':'Start a voice conversation with Nickie, my AI tour guide'},
     h('canvas',{ref:e=>this.canvas=e,'aria-hidden':true}),
     h('span',{className:'vg-text'},h('span',{className:'vg-label'},label),h('span',{className:'vg-sub'},sub))),
@@ -381,19 +364,6 @@ class PublicationTabs extends React.Component{
  render(){const active=this.state.active,setActive=v=>this.setState({active:v}),refs=this.refsList;
  function onKey(e,i){let next;if(e.key==='ArrowRight'||e.key==='ArrowLeft')next=1-i;else if(e.key==='Home')next=0;else if(e.key==='End')next=1;else return;e.preventDefault();setActive(next);refs.current[next]?.focus();}
  return h('div',{className:'publication-tabs'},
- h('style',null,`
- .publication-tabs .pub-tabs{display:flex;align-items:flex-end;gap:clamp(12px,2vw,24px);border-bottom:1px solid var(--line);margin-bottom:0}
- .publication-tabs .pub-tab{font:600 14px/1.35 var(--sans);padding:0 0 12px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--grey);text-align:left;transition:color .25s,border-color .25s;margin-bottom:-1px}
- .publication-tabs .pub-tab:hover,.publication-tabs .pub-tab[aria-selected="true"]{color:var(--signal)}
- .publication-tabs .pub-tab[aria-selected="true"]{border-bottom-color:var(--signal)}
- .publication-tabs .pub-tab:focus-visible{outline-offset:3px}
- .publication-tabs .pub-panel>.pub:first-child{border-top:0}
- .publication-tabs .work-row{grid-template-columns:1fr;cursor:default}
- .publication-tabs .work-row:hover{background:transparent;padding-left:0;padding-right:0}
- .publication-tabs .work-row:hover h4{text-decoration:none}
- .publication-tabs .work-status{display:block;color:var(--signal);font:10px/1.4 var(--mono);margin-top:7px}
- @media(prefers-reduced-motion:reduce){.publication-tabs .pub-tab{transition:none}}
- `),
  h('div',{className:'pub-tabs',role:'tablist','aria-label':'Research publications'},['Selected Publications','In the Works'].map((label,i)=>h('button',{key:label,type:'button',role:'tab',id:'pub-tab-'+i,'aria-controls':'pub-panel-'+i,'aria-selected':active===i,tabIndex:active===i?0:-1,className:'pub-tab',ref:el=>refs.current[i]=el,onClick:()=>setActive(i),onKeyDown:e=>onKey(e,i)},label))),
  h('div',{className:'pub-panel',role:'tabpanel',id:'pub-panel-0','aria-labelledby':'pub-tab-0',hidden:active!==0,tabIndex:0},publications.map(([year,title,meta,link])=>h('a',{className:'pub',href:link,key:link},h('span',{className:'year'},year),h('div',null,h('h4',null,title),h('p',null,meta)),h('span',{className:'arrow','aria-hidden':true},'↗')))),
  h('div',{className:'pub-panel',role:'tabpanel',id:'pub-panel-1','aria-labelledby':'pub-tab-1',hidden:active!==1,tabIndex:0},worksInProgress.map(([title,authors,status])=>h('article',{className:'pub work-row',key:title},h('div',null,h('h4',null,title),h('p',null,authors),status?h('span',{className:'work-status'},status):null)))));
@@ -448,7 +418,7 @@ class PixelRobot extends React.Component{
      look?null:h('g',{className:'robot-beam'},ROBOT_BEAM.map(([bx,by,o])=>h('rect',{key:'v'+bx+'-'+by,x:bx,y:by,width:1,height:1,fill:'#cfcaff',opacity:o}))),
      robotRects(look?ROBOT_HEAD_FRONT:ROBOT_HEAD_SIDE,0,'h'),brk?h('g',{className:'robot-cig'},robotRects([ROBOT_SMOKE_ROW],6,'c'),[0,1,2].map(i=>h('rect',{key:'p'+i,className:'robot-puff robot-puff-'+i,x:18,y:5,width:1+(i===1?1:0),height:1+(i===1?1:0),fill:'#c9c9d4'}))):null,robotRects(ROBOT_BODY,8,'b'),robotRects(ROBOT_LEGS[step],17,'l'))));}
 }
-function Footer(){return h('footer',{id:'contact',className:'footer'},h('div',{className:'wrap footerin'},h('div',{className:'has-mist'},h(MistField),h('h2',null,h('span',{className:'footer-cta'},h('span',null,'Still Interested? Get in Touch'),h('span',{className:'footer-cta-arrow','aria-hidden':true},h(PixelArrow))))),h('div',{className:'footerlinks'},h('a',{href:'mailto:njogriffen@gmail.com'},'Email ',h(PixelArrowNE,{className:'link-arrow'})),h('a',{href:'https://scholar.google.com/citations?user=D9W0K2QAAAAJ&hl=en'},'Google Scholar ',h(PixelArrowNE,{className:'link-arrow'})),h('a',{href:'https://orcid.org/0009-0007-7212-3228'},'ORCID ',h(PixelArrowNE,{className:'link-arrow'})))),h('div',{className:'robot-wrap'},h(PixelRobot)));}
+function Footer(){return h('footer',{id:'contact',className:'footer'},h('div',{className:'wrap footerin'},h('div',{className:'has-mist'},h(MistField),h('h2',null,h('span',{className:'footer-cta'},h('span',null,'Still Interested? Get in Touch'),h('span',{className:'footer-cta-arrow','aria-hidden':true},h(PixelArrow))))),h('div',{className:'footerlinks'},h('a',{href:'mailto:njogriffen@gmail.com'},'Email ',h(PixelArrowNE,{className:'link-arrow'})),h('a',{href:'https://scholar.google.com/citations?user=D9W0K2QAAAAJ&hl=en'},'Google Scholar ',h(PixelArrowNE,{className:'link-arrow'})),h('a',{href:'https://orcid.org/0009-0007-7212-3228'},'ORCID ',h(PixelArrowNE,{className:'link-arrow'})))),h('div',{className:'robot-wrap'},h(PixelRobot)),h('p',{className:'footer-legal'},'No cookies or tracking. ',h('a',{href:'privacy.html'},'Privacy & cookies')));}
 
 /* Render the page's actual decorative background into an offscreen canvas.
    Pointer waves refract its pixels; all foreground HTML remains sharp and accessible. */
