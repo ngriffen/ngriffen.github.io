@@ -151,6 +151,9 @@ body{background:#09090b}
  .journey-info h3{font-size:22px}
 }
 @media (prefers-reduced-motion:reduce){.journey-stop.is-active .journey-marker,.journey-card{animation:none}}
-.scramble-quote{cursor:default;outline:none;transition:color .2s}
-.scramble-quote.is-es{color:#a5a0ff}
-.scramble-quote:focus-visible{text-decoration:underline dotted #a5a0ff;text-underline-offset:5px}
+.roll-quote{display:grid;overflow:hidden;cursor:default;outline:none;padding:2px 0}
+.roll-face{grid-area:1/1;transition:transform .55s cubic-bezier(.22,1,.36,1),opacity .55s cubic-bezier(.22,1,.36,1)}
+.roll-face-es{color:#a5a0ff;transform:translateY(105%);opacity:0}
+.roll-quote:hover .roll-face-en,.roll-quote:focus-visible .roll-face-en,.roll-quote.is-es .roll-face-en{transform:translateY(-105%);opacity:0}
+.roll-quote:hover .roll-face-es,.roll-quote:focus-visible .roll-face-es,.roll-quote.is-es .roll-face-es{transform:none;opacity:1}
+@media (prefers-reduced-motion:reduce){.roll-face{transition:none}}
