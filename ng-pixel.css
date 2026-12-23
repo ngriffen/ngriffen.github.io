@@ -107,3 +107,47 @@ body{background:#09090b}
 .footerlinks a{display:inline-flex;align-items:center;gap:2px}.footerlinks .link-arrow{width:11px;height:11px;flex:none}
 .journey-cite{display:block;margin-top:10px;font-style:normal;font-size:14px;color:#a5a0ff;letter-spacing:.02em}
 .footer-legal{margin:0;padding:4px 0 18px;text-align:center;font-size:12px;color:#8c89a6;letter-spacing:.02em}.footer-legal a{color:#a5a0ff}
+/* Experience journey */
+.xp-journey{margin-top:8px}
+.journey-groups{display:grid;grid-template-columns:repeat(6,1fr);gap:18px;margin-bottom:4px;font-family:'Silkscreen',monospace;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#a5a0ff}
+.journey-group{border-bottom:2px dashed #3b3780;padding-bottom:6px}
+.g-edu{grid-column:1/5}.g-res{grid-column:5/7;color:#ffd34d;border-color:#5c4a1a}
+.journey-track{position:relative;display:grid;grid-template-columns:repeat(6,1fr);gap:18px;padding-top:30px}
+.journey-track::before{content:'';position:absolute;left:6%;right:6%;top:calc(30px + 48px);height:4px;background:repeating-linear-gradient(90deg,#5a4cd6 0 8px,transparent 8px 16px);z-index:0}
+.journey-stop{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:6px;padding:0;border:0;background:none;color:inherit;cursor:pointer;font:inherit}
+.journey-stop .journey-tile{width:96px;height:96px;max-width:100%;box-shadow:0 0 0 3px #141418,0 0 0 6px #3b3780;transition:transform .2s steps(3,end),box-shadow .2s;image-rendering:pixelated}
+.journey-stop:hover .journey-tile{transform:translateY(-3px);box-shadow:0 0 0 3px #141418,0 0 0 6px #5a4cd6}
+.journey-stop.is-active .journey-tile{transform:translateY(-6px);box-shadow:0 0 0 3px #141418,0 0 0 6px #a5a0ff,6px 6px 0 6px #2b2483}
+.journey-stop:focus-visible{outline:none}.journey-stop:focus-visible .journey-tile{box-shadow:0 0 0 3px #141418,0 0 0 6px #ffd34d}
+.journey-stop:not(.is-active):not(.is-past) .journey-tile{filter:saturate(.55) brightness(.85)}
+.journey-num{font-family:'Silkscreen',monospace;font-size:11px;color:#8c89a6;margin-top:6px}
+.journey-short{font-family:'Silkscreen',monospace;font-size:14px;color:#f4f2ff}
+.journey-stop.is-active .journey-short{color:#a5a0ff}
+.journey-marker{position:absolute;top:-28px;left:50%;width:18px;height:18px;margin-left:-9px;opacity:0;color:#ffd34d}
+.journey-marker .pixel-arrow{width:18px;height:18px}
+.journey-stop.is-active .journey-marker{opacity:1;animation:journey-bob .8s steps(2,end) infinite}
+@keyframes journey-bob{0%{transform:translateY(0)}50%{transform:translateY(4px)}}
+.journey-card{display:grid;grid-template-columns:160px 1fr;gap:32px;align-items:center;margin-top:40px;padding:28px;border:3px solid #3b3780;background:#0c0b16;box-shadow:6px 6px 0 #2b2483;animation:journey-in .32s steps(4,end)}
+@keyframes journey-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.journey-tile-big{width:160px;height:160px;box-shadow:0 0 0 3px #141418,0 0 0 6px #a5a0ff}
+.journey-kicker{margin:0 0 6px;font-family:'Silkscreen',monospace;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#ffd34d}
+.journey-info h3{margin:0 0 8px;font-family:'Silkscreen',monospace;font-size:26px;line-height:1.15;color:#f4f2ff;text-shadow:3px 3px 0 #2b2483}
+.journey-org{margin:0;font-size:17px;color:#d6d4e4}
+.journey-place{margin:4px 0 0;font-size:14px;color:#8c89a6}
+.journey-nav{display:flex;align-items:center;gap:14px;margin-top:18px}
+.journey-btn{display:grid;place-items:center;width:36px;height:36px;padding:0;border:3px solid #3b3780;background:#141322;color:#a5a0ff;cursor:pointer}
+.journey-btn:hover,.journey-btn:focus-visible{border-color:#a5a0ff;outline:none;color:#f4f2ff}
+.journey-btn .pixel-arrow{width:16px;height:16px}
+.journey-btn.prev .pixel-arrow{transform:rotate(90deg)}.journey-btn.next .pixel-arrow{transform:rotate(-90deg)}
+.journey-count{font-family:'Silkscreen',monospace;font-size:13px;color:#8c89a6}
+.about-tools{margin-top:56px;max-width:760px}
+@media (max-width:760px){
+ .journey-groups{display:none}
+ .journey-track{grid-template-columns:repeat(3,1fr);column-gap:12px;row-gap:56px}
+ .journey-track::before{display:none}
+ .journey-stop .journey-tile{width:84px;height:84px}
+ .journey-card{grid-template-columns:1fr;gap:20px;padding:20px}
+ .journey-tile-big{width:128px;height:128px}
+ .journey-info h3{font-size:22px}
+}
+@media (prefers-reduced-motion:reduce){.journey-stop.is-active .journey-marker,.journey-card{animation:none}}
