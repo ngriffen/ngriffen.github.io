@@ -414,7 +414,7 @@ function JourneyTile({i,className}){const {pal,rows}=JOURNEY_SPRITES[i];const re
  rows.forEach((row,y)=>{let x=0;while(x<row.length){const ch=row[x];let e=x+1;while(e<row.length&&row[e]===ch)e++;rects.push(h('rect',{key:y+'-'+x,x,y,width:e-x,height:1,fill:pal[ch]}));x=e;}});
  return h('svg',{className:'journey-tile'+(className?' '+className:''),viewBox:'0 0 32 32',shapeRendering:'crispEdges','aria-hidden':true,focusable:'false'},rects);}
 class Journey extends React.Component{
- constructor(p){super(p);this.state={sel:0};this.btns=[];}
+ constructor(p){super(p);this.state={sel:JOURNEY.length-1};this.btns=[];}
  go(i,focus){const n=JOURNEY.length;const sel=(i+n)%n;this.setState({sel});if(focus&&this.btns[sel])this.btns[sel].focus();}
  onKey(e){const k=e.key;if(k==='ArrowRight'||k==='ArrowDown'){e.preventDefault();this.go(this.state.sel+1,true);}
   else if(k==='ArrowLeft'||k==='ArrowUp'){e.preventDefault();this.go(this.state.sel-1,true);}
