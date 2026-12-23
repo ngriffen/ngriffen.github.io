@@ -151,3 +151,6 @@ body{background:#09090b}
  .journey-info h3{font-size:22px}
 }
 @media (prefers-reduced-motion:reduce){.journey-stop.is-active .journey-marker,.journey-card{animation:none}}
+.scramble-quote{cursor:default;outline:none;transition:color .2s}
+.scramble-quote.is-es{color:#a5a0ff}
+.scramble-quote:focus-visible{text-decoration:underline dotted #a5a0ff;text-underline-offset:5px}
